@@ -1,0 +1,169 @@
+"""Rebuild API_KEY3 targets independently of the order and position ledger."""
+from dataclasses import replace
+from datetime import datetime, timezone
+import json
+import os
+
+from api_key3_history import Curve, stamp
+from h_signal import parse_h2_dual_signal, parse_h2_signal
+from net_positions import Positions
+from runtime import LedgerError, signal
+from signal_journal import SignalJournal
+from strategy import number
+
+
+class SnapshotUnavailable(LedgerError):
+    """A live signal could not obtain a valid broker quote."""
+
+
+def h2_signal(event, now=None):
+    if isinstance(event, dict) and event.get('source') == 'h2_dual_source':
+        return parse_h2_dual_signal(event, now=now, allow_flat=True)
+    return parse_h2_signal(event, now=now, allow_flat=True)
+
+
+def active_h2(h2, h3, at=None):
+    cross = h3.drawdown_750_at
+    return h2.longest_streak >= 4 or (cross is not None and (at is None or cross < at))
+
+
+def active_h3(h3):
+    return h3.large_loss or h3.longest_streak >= 2
+
+
+def reported_time(event):
+    if event.get('source') == 'h2_dual_source' and event.get('source_kind') == 'telegram':
+        return stamp(event['relay_received_at'])
+    return stamp(event['received_at'])
+
+
+def advance(curves, targets, leg, direction, at, quote, *, observed=None):
+    current = curves[leg]
+    changed = direction != current.direction
+    updated = current.signal(direction, quote(at), at) if changed else replace(current, at=at)
+    if leg == 'h3' and current.drawdown_750_at is None and updated.drawdown_750_at is not None:
+        updated = replace(updated, drawdown_750_at=max(at, observed if observed is not None else at))
+    curves = dict(curves, **{leg: updated})
+    h2, h3 = curves['h2'], curves['h3']
+    targets = Positions(h2=targets.h2 if active_h2(h2, h3) else 0,
+                        h3=targets.h3 if active_h3(h3) else 0)
+    if changed:
+        eligible = active_h2(h2, h3, at) if leg == 'h2' else active_h3(h3)
+        targets = replace(targets, **{leg: direction if eligible else 0})
+    return curves, targets
+
+
+def replay_trades(h2_events, h3_events):
+    events = [(at, leg, direction, price) for leg, rows in ((2, h2_events), (1, h3_events))
+              for at, direction, price in rows]
+    events.sort(key=lambda item: item[:2])  # Preserve close-before-entry within one export.
+    curves, targets = {'h2': Curve(), 'h3': Curve()}, Positions()
+    for at, order, direction, price in events:
+        leg = 'h2' if order == 2 else 'h3'
+        curves, targets = advance(curves, targets, leg, direction, at, lambda _: price)
+    if not all(curve.closed for curve in curves.values()):
+        raise LedgerError('API_KEY3 缺少已平倉歷史')
+    return curves, targets
+
+
+class RoutedHistory:
+    def __init__(self, seed, h2_path, h3_path, market):
+        self.seed = seed
+        self.paths = {'h2': h2_path, 'h3': h3_path}
+        self.market = market
+        self.checkpoints = {}
+        self.quote_db = None
+        self.failed_quotes = {}
+
+    def attach_quote_ledger(self, db, *, writable=False):
+        if writable:
+            with db:
+                db.execute('CREATE TABLE IF NOT EXISTS api_key3_signal_quotes ('
+                           'signal_id TEXT PRIMARY KEY, signal_at REAL NOT NULL, contract TEXT NOT NULL, '
+                           'price TEXT NOT NULL, quote_at REAL NOT NULL, captured_at REAL NOT NULL)')
+        self.quote_db = db
+
+    def saved_quotes(self):
+        if self.quote_db is None or not self.quote_db.execute(
+                "SELECT 1 FROM sqlite_master WHERE type='table' AND name='api_key3_signal_quotes'").fetchone():
+            return {}
+        return {key: (at, price, captured) for key, at, price, captured in self.quote_db.execute(
+            'SELECT signal_id, signal_at, price, captured_at FROM api_key3_signal_quotes')}
+
+    def save_live_quote(self, key, at, live_quote):
+        if key in self.failed_quotes:
+            raise SnapshotUnavailable(self.failed_quotes[key])
+        try:
+            contract, price, quoted, captured = live_quote()
+        except SnapshotUnavailable as exc:
+            self.failed_quotes[key] = str(exc)
+            raise
+        with self.quote_db:
+            self.quote_db.execute('INSERT INTO api_key3_signal_quotes VALUES (?,?,?,?,?,?)',
+                                  (key, at, contract, str(price), quoted, captured))
+        return price, captured
+
+    def events(self, leg, path):
+        try:
+            with path.open('rb') as handle:
+                info = os.fstat(handle.fileno())
+                data = handle.read()
+            identity = info.st_dev, info.st_ino
+            if leg in self.checkpoints:
+                old_identity, old_data = self.checkpoints[leg]
+                if identity != old_identity or not data.startswith(old_data):
+                    raise ValueError('訊號紀錄已替換、縮短或改寫')
+            if data and not data.endswith(b'\n'):
+                raise ValueError('最後一筆訊號尚未完整寫入')
+            parser = h2_signal if leg == 'h2' else signal
+            last_at = 0
+            for seq, raw in enumerate(data.splitlines(), 1):
+                event = json.loads(raw)
+                ready = datetime.fromtimestamp(reported_time(event), timezone.utc)
+                parsed = parser(event, now=ready)
+                observed = SignalJournal.arrival(event)
+                if (parsed is None or parsed[0] != f'{leg}-dual:{seq}'
+                        or not last_at < parsed[2] <= observed < float('inf')):
+                    raise ValueError(f'第 {seq} 筆資料無效或訊號序號不連續')
+                last_at = parsed[2]
+                yield observed, leg, parsed, event
+            self.checkpoints[leg] = identity, data
+        except (OSError, ValueError, KeyError, TypeError, AttributeError) as exc:
+            raise LedgerError(f'API_KEY3 {leg.upper()} 訊號歷史無法核對：{exc}') from exc
+
+    def replay(self, through=None, *, required=(), before_at=None, live_quote=None):
+        curves, targets = self.seed
+        saved_quotes = self.saved_quotes()
+        events = [item for leg, path in self.paths.items() for item in self.events(leg, path)]
+        if not set(required).issubset(item[2][0] for item in events):
+            raise LedgerError('API_KEY3 訊號歷史缺少曾處理的訊號')
+        events.sort(key=lambda item: (item[0], item[1] != 'h3'))
+        for observed, leg, (key, direction, at), event in events:
+            if before_at is not None and at >= before_at and key not in saved_quotes and key not in required:
+                break
+            match = through is not None and key == through.get('signal_key')
+            if match and event != through:
+                raise LedgerError('API_KEY3 即時訊號與歷史紀錄不一致')
+            if at <= curves[leg].at:
+                if match:
+                    return None
+                continue
+            before = targets
+            quote = self.market.at
+            if key in saved_quotes:
+                saved_at, price, captured = saved_quotes[key]
+                if saved_at != at:
+                    raise LedgerError('API_KEY3 永豐快照與訊號時間不符')
+                price = number(price, positive=True)
+                observed = max(observed, captured)
+                quote = lambda _: price
+            elif match and live_quote is not None and direction != curves[leg].direction:
+                price, captured = self.save_live_quote(key, at, live_quote)
+                observed = max(observed, captured)
+                quote = lambda _: price
+            curves, targets = advance(curves, targets, leg, direction, at, quote, observed=observed)
+            if match:
+                return curves, before, targets
+        if through is not None:
+            raise LedgerError('API_KEY3 有效訊號缺少可核對的歷史紀錄')
+        return curves, targets

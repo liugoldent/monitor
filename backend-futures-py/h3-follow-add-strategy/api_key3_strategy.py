@@ -1,29 +1,14 @@
 """API_KEY3 conditional H2/H3 targets on one verified Shioaji net position."""
-from dataclasses import asdict, replace
+from dataclasses import asdict
 from datetime import datetime, timezone
 import json
 
-from api_key3_history import Curve, stamp
-from h_signal import parse_h2_dual_signal, parse_h2_signal
+from api_key3_history import Curve, PreviousBarPending
+from api_key3_replay import h2_signal, reported_time
 from h3_signal_retry import signal_step
-from net_positions import commit_api_key3_signal, save_positions
+from net_positions import Positions, commit_api_key3_signal, save_positions
 from portfolio_runtime import PortfolioEngine
-from runtime import LedgerError, RolloverPause, signal
-
-
-def h2_signal(event, now=None):
-    if isinstance(event, dict) and event.get('source') == 'h2_dual_source':
-        return parse_h2_dual_signal(event, now=now, allow_flat=True)
-    return parse_h2_signal(event, now=now, allow_flat=True)
-
-
-def active_h2(h2, h3, at=None):
-    cross = h3.drawdown_750_at
-    return h2.longest_streak >= 4 or (cross is not None and (at is None or cross < at))
-
-
-def active_h3(h3):
-    return h3.large_loss or h3.longest_streak >= 2
+from runtime import Engine, LedgerError, RolloverPause, signal
 
 
 class ConditionalPortfolio(PortfolioEngine):
@@ -31,17 +16,18 @@ class ConditionalPortfolio(PortfolioEngine):
     strategy_label = 'H2／H3 回前高條件跟單'
     reconcile_signal_inventory = True
 
-    def __init__(self, *args, seeds, market, started_at, **kwargs):
+    def __init__(self, *args, history, started_at, live_quote=None, **kwargs):
         super().__init__(*args, **kwargs)
-        self.market, self.started_at = market, started_at
+        self.history, self.started_at = history, started_at
+        self.live_quote = live_quote
         with self.store.db:
             self.store.db.execute('CREATE TABLE IF NOT EXISTS api_key3_curves '
                                   '(id INTEGER PRIMARY KEY CHECK(id=1), payload TEXT NOT NULL)')
             if not self.store.db.execute('SELECT 1 FROM api_key3_curves WHERE id=1').fetchone():
-                if self.strategy_positions().net or self.store.pending() or not seeds:
+                if self.strategy_positions().net or self.store.pending():
                     raise LedgerError('API_KEY3 缺少可回溯的單口歷史帳本')
                 self.store.db.execute('INSERT INTO api_key3_curves VALUES (1,?)',
-                                      (json.dumps({s: asdict(c) for s, c in seeds.items()}),))
+                                      (json.dumps({s: asdict(c) for s, c in history.seed[0].items()}),))
         self.curves()
         self.strategy_positions()
 
@@ -63,6 +49,21 @@ class ConditionalPortfolio(PortfolioEngine):
         except (KeyError, TypeError, ValueError, IndexError) as exc:
             raise LedgerError('API_KEY3 虛擬單口帳本無效') from exc
 
+    def project_history(self, stored, before, key):
+        # Keep a consistent pre-order snapshot for the existing recovery protocol.
+        with self.store.db:
+            self.store.db.execute('BEGIN IMMEDIATE')
+            if (self.store.pending() or self.broker.guard.get('pending')
+                    or self.strategy_positions() != stored):
+                raise LedgerError('API_KEY3 同步歷史目標時委託或帳本已變動')
+            if stored != before or self.state().expected != before.net:
+                save_positions(self.store, before)
+                self.save(self.state_type(expected=before.net, round_key=key))
+                detail = json.dumps(dict(trigger=key, previous=asdict(stored), target=asdict(before)))
+                self.store.db.execute('INSERT INTO audit(at,event,detail) VALUES (?,?,?)',
+                                      (datetime.now(timezone.utc).isoformat(),
+                                       'api_key3_history_target_projected', detail))
+
     def on_signal(self, event, *, now=None):
         if not isinstance(event, dict):
             return False
@@ -70,10 +71,7 @@ class ConditionalPortfolio(PortfolioEngine):
         source = 'h2' if event.get('route') == 'h2' else 'h3'
         parser = h2_signal if source == 'h2' else signal
         try:
-            if source == 'h2' and event.get('source') == 'h2_dual_source' and event.get('source_kind') == 'telegram':
-                reported = stamp(event['relay_received_at'])
-            else:
-                reported = stamp(event['received_at'])
+            reported = reported_time(event)
         except (KeyError, TypeError, ValueError):
             return False
         if reported > clock.timestamp():
@@ -83,27 +81,21 @@ class ConditionalPortfolio(PortfolioEngine):
             return False
         key, direction, at = parsed
         prior = self.curves()
-        current = prior[source]
-        if (at <= current.at or self.store.db.execute('SELECT 1 FROM signals WHERE id=?', (key,)).fetchone()):
+        if self.store.db.execute('SELECT 1 FROM signals WHERE id=?', (key,)).fetchone():
             return False
 
         fresh_signal = at >= self.started_at and parser(event, now=clock) is not None
-        changed_direction = direction != current.direction
-        updated = replace(current, at=at)
-        if changed_direction:
-            updated = current.signal(direction, self.market.at(at), at)
-        if source == 'h3' and current.drawdown_750_at is None and updated.drawdown_750_at is not None:
-            if event.get('observed_at'):
-                observed = stamp(event['observed_at'])
-                updated = replace(updated, drawdown_750_at=max(at, observed))
-        curves = dict(prior, **{source: updated})
+        stored = self.strategy_positions()
+        try:
+            replayed = self.history.replay(through=event, live_quote=self.live_quote if fresh_signal else None)
+        except PreviousBarPending as exc:
+            if fresh_signal:
+                raise RolloverPause(str(exc)) from exc
+            raise
+        if replayed is None:
+            return False
+        curves, before, after = replayed
         h2, h3 = curves['h2'], curves['h3']
-        before = self.strategy_positions()
-        after = replace(before, h2=before.h2 if active_h2(h2, h3) else 0,
-                        h3=before.h3 if active_h3(h3) else 0)
-        if changed_direction:
-            eligible = active_h2(h2, h3, at) if source == 'h2' else active_h3(h3)
-            after = replace(after, **{source: direction if fresh_signal and eligible else 0})
         plan = {
             'before': {name: asdict(curve) for name, curve in prior.items()},
             'after': {name: asdict(curve) for name, curve in curves.items()},
@@ -115,12 +107,14 @@ class ConditionalPortfolio(PortfolioEngine):
             # The next live signal reconciles the resulting net target.
             with self.store.db:
                 if (self.store.pending() or self.broker.guard.get('pending')
-                        or self.strategy_positions() != before or self.state().expected != before.net):
+                        or self.strategy_positions() != stored or self.state().expected != stored.net):
                     raise LedgerError('API_KEY3 回溯期間策略帳本或委託已變動')
                 commit_api_key3_signal(self.store, {'trigger': key, 'api_key3_signal': plan})
-                if after != before:
-                    save_positions(self.store, after)
-                    self.save(self.state_type(expected=after.net, round_key=key))
+                retained = Positions(h2=stored.h2 if after.h2 == stored.h2 else 0,
+                                     h3=stored.h3 if after.h3 == stored.h3 else 0)
+                if retained != stored:
+                    save_positions(self.store, retained)
+                    self.save(self.state_type(expected=retained.net, round_key=key))
             return True
 
         def preflight():
@@ -129,10 +123,16 @@ class ConditionalPortfolio(PortfolioEngine):
 
         preflight()
         self.broker.check_rollover()
-        signal_step(self.broker, 'cancel_working_orders',
-                    lambda: self.broker.cancel_working_orders(key, preflight))
-        actual = signal_step(self.broker, 'net_inventory', lambda: self.validate_position(require_match=False))
+        actual = signal_step(self.broker, 'initial_inventory', self.broker.startup_position)
+        if type(actual) is not int:
+            raise LedgerError('API_KEY3 實際庫存無效')
+        if actual != after.net:
+            signal_step(self.broker, 'cancel_working_orders',
+                        lambda: self.broker.cancel_working_orders(key, preflight))
+            actual = signal_step(self.broker, 'net_inventory',
+                                 lambda: Engine.validate_position(self, require_match=False))
         preflight()
+        self.project_history(stored, before, key)
         note = f'H2 回撤 {h2.drawdown:f}點／連輸 {h2.losses}筆｜H3 回撤 {h3.drawdown:f}點／連輸 {h3.losses}筆'
         try:
             self.adjust_net(source, before, after, key, preflight, note,

@@ -1,7 +1,6 @@
 """Single-contract shadow curves for API_KEY3. This module never uses a broker."""
 from __future__ import annotations
 
-from bisect import bisect_right
 import csv
 from contextlib import contextmanager
 from dataclasses import dataclass, replace
@@ -74,9 +73,9 @@ def history_rows(path):
         raise LedgerError(f'{path.name} 歷史無法回溯：{exc}') from exc
 
 
-def h2_history(path, cutoff):
+def tradingview_events(path, cutoff):
     """TradingView export repeats P&L on entries; pair by trade number and price."""
-    curve, open_id = Curve(), None
+    position, open_id, last_at = 0, None, 0
     with history_rows(path) as rows:
         for row in rows:
             kind = row['類型']
@@ -88,23 +87,20 @@ def h2_history(path, cutoff):
             if at > cutoff:
                 break
             price = number(row['價格'], positive=True)
-            if at < curve.at or number(row['數量']) != 1:
+            if at < last_at or number(row['數量']) != 1:
                 raise ValueError('H2 匯出時間或口數無效')
-            if action == 'Entry':
-                curve = curve.enter(direction, price, at)
-                open_id = row['No']
-            elif action == 'Exit' and open_id == row['No'] and direction == curve.direction:
-                curve = curve.close(price, at)
-                open_id = None
+            if action == 'Entry' and not position:
+                position, open_id = direction, row['No']
+            elif action == 'Exit' and open_id == row['No'] and direction == position:
+                position, open_id = 0, None
             else:
-                raise ValueError('H2 交易無法配對')
-        if not curve.closed:
-            raise ValueError('缺少已平倉歷史')
-    return curve
+                raise ValueError('匯出交易無法配對')
+            last_at = at
+            yield at, position, price
 
 
-def h3_history(path, cutoff):
-    curve = Curve()
+def local_trade_events(path, cutoff):
+    position, last_at = 0, 0
     with history_rows(path) as rows:
         for row in rows:
             at = stamp(row['timestamp'])
@@ -112,25 +108,45 @@ def h3_history(path, cutoff):
                 break
             price = number(row['price'], positive=True)
             direction = {'bull': 1, 'bear': -1}[row['side']]
-            if at < curve.at or number(row['quantity'], positive=True) % 1:
+            if at < last_at or number(row['quantity'], positive=True) % 1:
                 raise ValueError('H3 歷史時間或口數無效')
-            if row['action'] == 'enter':
-                curve = curve.enter(direction, price, at)
-            elif row['action'] == 'exiting' and curve.direction == direction:
-                curve = curve.close(price, at)
+            if row['action'] == 'enter' and not position:
+                position = direction
+            elif row['action'] == 'exiting' and position == direction:
+                position = 0
             else:
                 raise ValueError('H3 交易無法配對')
-        if not curve.closed:
-            raise ValueError('缺少已平倉歷史')
+            last_at = at
+            yield at, position, price
+
+
+def curve_from_events(events):
+    curve = Curve()
+    for at, direction, price in events:
+        curve = curve.signal(direction, price, at)
+    if not curve.closed:
+        raise LedgerError('缺少已平倉歷史')
     return curve
 
 
+def h2_history(path, cutoff):
+    return curve_from_events(tradingview_events(path, cutoff))
+
+
+def h3_history(path, cutoff):
+    return curve_from_events(local_trade_events(path, cutoff))
+
+
+class PreviousBarPending(LedgerError):
+    """The preceding minute's closing price is missing from the webhook file."""
+
+
 class MarketPrices:
-    """Index received MXF1! minute closes; never use a quote received after the signal."""
+    """Index MXF1! closes by the minute they cover, including late webhooks."""
 
     def __init__(self, path):
         self.path = path
-        self.times, self.quotes = [], []
+        self.bars = {}
         self.offset, self.identity = 0, None
         self.header = None
 
@@ -157,15 +173,16 @@ class MarketPrices:
                     quote = number(row['Close'], positive=True)
                 except (KeyError, ValueError):
                     continue
-                if recorded < bar or recorded - bar > 120:
+                if recorded < bar:
                     continue
-                i = bisect_right(self.times, recorded)
-                self.times.insert(i, recorded)
-                self.quotes.insert(i, (bar, quote))
+                previous = self.bars.get(bar)
+                if previous is None or recorded < previous[0]:
+                    self.bars[bar] = recorded, quote
 
     def at(self, at):
         self.refresh()
-        i = bisect_right(self.times, at) - 1
-        if i < 0 or at - self.quotes[i][0] > 120:
-            raise LedgerError('訊號前 120 秒內沒有已收到的 MXF1! 行情，暫停處理')
-        return self.quotes[i][1]
+        preceding_minute = (at // 60 - 1) * 60
+        if preceding_minute not in self.bars:
+            minute = datetime.fromtimestamp(preceding_minute, TAIPEI)
+            raise PreviousBarPending(f'缺少 MXF1! 上一根 1 分 K（{minute:%Y-%m-%d %H:%M}），等待行情')
+        return self.bars[preceding_minute][1]

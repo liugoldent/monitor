@@ -6,17 +6,19 @@ import os
 from pathlib import Path
 import sys
 import tempfile
+from types import SimpleNamespace
 import unittest
 from unittest.mock import MagicMock, patch
 
 BASE = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(BASE), str(BASE.parent), str(BASE.parent / 'h3-common')]
 
-from api_key3_history import Curve, MarketPrices
+from api_key3_history import Curve, MarketPrices, PreviousBarPending
 from api_key3_monitor import Key3Broker, connect
+from api_key3_replay import RoutedHistory, SnapshotUnavailable, replay_trades
 from api_key3_strategy import ConditionalPortfolio
 from h_core import Store, TradingError
-from net_positions import Positions
+from net_positions import Positions, save_positions
 from reconcile import reconcile_filled_order
 import shioaji_tmf_target as shared
 
@@ -28,12 +30,17 @@ class Broker:
     def __init__(self):
         self.actual, self.guard, self.orders = 0, {}, []
         self.confirmed_price = '20000'
+        self.cancel_checks = 0
 
     def check_rollover(self):
         pass
 
     def cancel_working_orders(self, key, preflight):
         preflight()
+        self.cancel_checks += 1
+
+    def startup_position(self):
+        return self.position()
 
     def position(self):
         return self.actual
@@ -51,30 +58,42 @@ class ConditionalTests(unittest.TestCase):
         self.addCleanup(self.store.db.close)
         self.broker = Broker()
         self.prices = {}
-        self.seq = 0
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.paths = {leg: Path(directory.name) / (leg + '.jsonl') for leg in ('h2', 'h3')}
+        for path in self.paths.values():
+            path.touch()
+        self.seq = {'h2': 0, 'h3': 0}
 
-    def engine(self, h2=None, h3=None):
+    def engine(self, h2=None, h3=None, *, seed=None):
         initial = Curve(direction=1, entry='20000', at=START.timestamp()-120, closed=10)
+        if seed is None:
+            seed = {'h2': h2 or initial, 'h3': h3 or initial}, Positions()
+        history = RoutedHistory(seed, self.paths['h2'], self.paths['h3'], self)
         return ConditionalPortfolio(self.store, self.broker, 'TMFL6',
-                                    seeds={'h2': h2 or initial, 'h3': h3 or initial},
-                                    market=self, started_at=START.timestamp())
+                                    history=history, started_at=START.timestamp())
 
     def at(self, at):
         return self.prices[at]
 
+    def record(self, leg, event):
+        with self.paths[leg].open('a', encoding='utf-8', newline='\n') as handle:
+            handle.write(json.dumps(event) + '\n')
+
     def emit(self, engine, source, direction, seconds, price, *, age=0):
-        self.seq += 1
+        self.seq[source] += 1
+        seq = self.seq[source]
         at = START + timedelta(seconds=seconds)
         self.prices[at.timestamp()] = Decimal(price)
         counters = f'(B={int(direction == 1)} S={int(direction == -1)})'
-        event = dict(event='received', received_at=at.isoformat())
+        event = dict(event='received', received_at=at.isoformat(), direction=direction,
+                     signal_key=f'{source}-dual:{seq}', source_kind='concord_sqlite')
         if source == 'h2':
-            event.update(route='h2', chat_id=-1, message_id=self.seq, sender_username='taiwan_mxf_bot',
-                         telegram_message_at=at.isoformat(), text=f'浩克2V3 交易訊號通知 {counters}')
+            event.update(route='h2', source='h2_dual_source', text=f'浩克2V3 訊號通知 {counters}')
         else:
-            event.update(route='h', source='h3_dual_source', direction=direction,
-                         signal_key=f'h3-dual:{self.seq}', source_kind='concord_sqlite',
-                         source_reference={'rowid': self.seq, 'signal_id': 1}, text=f'浩克3V3 訊號通知 {counters}')
+            event.update(route='h', source='h3_dual_source',
+                         source_reference={'rowid': seq, 'signal_id': 1}, text=f'浩克3V3 訊號通知 {counters}')
+        self.record(source, event)
         return engine.on_signal(event, now=at + timedelta(seconds=age))
 
     def test_single_loss_triggers_one_contract_and_exact_recovery_exits(self):
@@ -149,6 +168,7 @@ class ConditionalTests(unittest.TestCase):
         entry = dict(event='received', route='h2', source='h2_dual_source',
                      source_kind='concord_sqlite', signal_key='h2-dual:1',
                      direction=-1, received_at=first.isoformat())
+        self.record('h2', entry)
         self.assertTrue(engine.on_signal(entry, now=first))
         self.assertFalse(engine.on_signal(entry, now=first))
         self.assertEqual(engine.strategy_positions(), Positions(h2=-1))
@@ -158,6 +178,7 @@ class ConditionalTests(unittest.TestCase):
         received = second + timedelta(seconds=12)
         exit_signal = dict(entry, source_kind='telegram', signal_key='h2-dual:2', direction=0,
                            received_at=second.isoformat(), relay_received_at=received.isoformat())
+        self.record('h2', exit_signal)
         self.assertTrue(engine.on_signal(exit_signal, now=received))
         self.assertEqual(engine.curves()['h2'].at, second.timestamp())
         self.assertEqual(engine.strategy_positions(), Positions())
@@ -220,7 +241,7 @@ class ConditionalTests(unittest.TestCase):
         self.assertEqual(self.store.db.execute('SELECT id FROM signals').fetchone()[0], 'h3-dual:1')
         api.place_order.assert_not_called()
 
-    def test_proved_zero_fill_commits_history_but_does_not_reopen(self):
+    def test_proved_zero_fill_commits_history_without_reprocessing_same_signal(self):
         def rejected(*args):
             self.store.resolve_rejected(self.store.pending(), {'filled_quantity': 0})
             raise TradingError('已核對零成交')
@@ -232,21 +253,114 @@ class ConditionalTests(unittest.TestCase):
         self.assertTrue(engine.curves()['h3'].large_loss)
         self.assertIsNone(self.store.pending())
         self.assertEqual(engine.strategy_positions(), Positions())
-        self.assertFalse(self.emit(engine, 'h3', -1, 1, 19000))
+        original = json.loads(self.paths['h3'].read_text(encoding='utf-8'))
+        self.assertFalse(engine.on_signal(original, now=START + timedelta(seconds=1)))
 
-    def test_signal_price_must_already_be_available(self):
+    def test_history_target_with_manual_short_or_long_ignores_old_projection(self):
+        def events(direction, prices):
+            for offset, price in enumerate(prices):
+                at = START.timestamp() - 100 + offset
+                if offset:
+                    yield at, 0, Decimal(price)
+                    direction *= -1
+                yield at, direction, Decimal(price)
+
+        seed = replay_trades(events(-1, [20000, 20100, 20000, 20100, 20000]),
+                             events(-1, [20000, 19900, 20000]))
+        self.assertEqual(seed[1], Positions(h2=-1))
+        engine = self.engine(seed=seed)
+        self.assertEqual(engine.strategy_positions(), Positions())
+        self.broker.actual = -1
+        self.emit(engine, 'h3', 1, 1, '20000')
+        self.assertEqual(self.broker.orders, [])
+        self.assertEqual(self.broker.cancel_checks, 0)
+        with self.store.db:
+            save_positions(self.store, Positions(h2=1))
+        self.broker.actual = 1
+        self.emit(engine, 'h3', 1, 2, '20000')
+        self.assertEqual(self.broker.orders, [(-2, -1)])
+        self.broker.actual = 0  # Manual close while the strategy still targets a short.
+        self.emit(engine, 'h3', 1, 3, '20000')
+        self.assertEqual(self.broker.orders, [(-2, -1), (-1, -1)])
+
+    def test_missing_other_leg_history_blocks_order(self):
+        engine = self.engine()
+        self.paths['h2'].unlink()
+        self.broker.actual = 1
+        with self.assertRaisesRegex(TradingError, 'H2 訊號歷史無法核對'):
+            self.emit(engine, 'h3', -1, 1, 19000)
+        self.assertEqual(self.broker.orders, [])
+        self.assertIsNone(self.store.pending())
+
+    def test_failed_broker_query_does_not_assume_flat(self):
+        engine = self.engine()
+        self.broker.position = MagicMock(side_effect=TradingError('部位查詢逾時'))
+        with self.assertRaisesRegex(TradingError, '部位查詢逾時'):
+            self.emit(engine, 'h3', -1, 1, 19000)
+        self.assertEqual(self.broker.orders, [])
+        self.assertEqual(self.broker.cancel_checks, 0)
+        self.assertIsNone(self.store.pending())
+
+    def test_signal_price_uses_preceding_bar_even_if_webhook_arrives_late(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / 'quote.csv'
             path.write_text('Record Time,Symbol,Timeframe,TradingView Time,Close\n'
-                            '2026-11-26 09:00:01,MXF1!,1,2026-11-26 09:00:00,20000\n'
-                            '2026-11-26 09:01:01,MXF1!,1,2026-11-26 09:01:00,20020\n', encoding='utf-8')
+                            '2026-11-26 09:01:03,MXF1!,1,2026-11-26 09:00:00,20000\n', encoding='utf-8')
             market = MarketPrices(path)
-            self.assertEqual(market.at(START.timestamp()+60), 20000)
-            with self.assertRaises(TradingError):
-                market.at(START.timestamp()+181)
+            at = START.timestamp() + 122
+            with self.assertRaises(PreviousBarPending):
+                market.at(at)
+            with path.open('a', encoding='utf-8') as handle:
+                handle.write('2026-11-26 09:03:03,MXF1!,1,2026-11-26 09:02:00,20040\n'
+                             '2026-11-26 09:03:04,MXF1!,1,2026-11-26 09:01:00,20020\n')
+            self.assertEqual(market.at(at), 20020)
+
+    def test_live_snapshot_is_used_without_webhook_and_reused_after_restart(self):
+        engine = self.engine()
+        engine.history.attach_quote_ledger(self.store.db, writable=True)
+        at = START.timestamp() + 1
+        engine.live_quote = MagicMock(return_value=('TMFL6', Decimal('18900'), at, at + .1))
+        with patch.object(self, 'at', side_effect=PreviousBarPending):
+            self.assertTrue(self.emit(engine, 'h3', -1, 1, 20000))
+            self.assertEqual(self.broker.orders, [(-1, -1)])
+            self.assertEqual(engine.curves()['h3'].drawdown, 1100)
+            restarted = self.engine()
+            restarted.history.attach_quote_ledger(self.store.db)
+            curves, targets = restarted.history.replay()
+            self.assertEqual((curves['h3'].drawdown, targets.h3), (1100, -1))
+        engine.live_quote.assert_called_once_with()
+
+    def test_missing_snapshot_does_not_send_or_query_again(self):
+        engine = self.engine()
+        engine.history.attach_quote_ledger(self.store.db, writable=True)
+        engine.live_quote = MagicMock(side_effect=SnapshotUnavailable('snapshot timed out'))
+        with self.assertRaises(SnapshotUnavailable):
+            self.emit(engine, 'h3', -1, 1, 18900)
+        event = json.loads(self.paths['h3'].read_text(encoding='utf-8'))
+        with self.assertRaises(SnapshotUnavailable):
+            engine.on_signal(event, now=START + timedelta(seconds=2))
+        engine.live_quote.assert_called_once_with()
+        self.assertEqual(self.broker.orders, [])
+        self.assertTrue(engine.on_signal(event, now=START + timedelta(seconds=32)))
+        self.assertEqual(engine.curves()['h3'].drawdown, 1100)
+        self.assertEqual(self.broker.orders, [])
 
 
 class AccountIsolationTests(unittest.TestCase):
+    def test_snapshot_accepts_taipei_wall_time_and_rejects_stale_price(self):
+        captured = START.timestamp()
+        api = MagicMock()
+        broker = SimpleNamespace(api=api, contract_code='TMFL6', check=MagicMock())
+        snapshot = SimpleNamespace(code='TMFL6', close=20000, ts=0)
+        api.snapshots.return_value = [snapshot]
+        with patch('api_key3_monitor.time.time', return_value=captured), patch.object(shared, '_contract'):
+            for shift in (0, 8 * 3600):
+                snapshot.ts = int(captured - 1 + shift) * 1_000_000_000
+                self.assertEqual(Key3Broker.signal_quote(broker), ('TMFL6', 20000, captured - 1, captured))
+            snapshot.ts = int(captured - 11 + 8 * 3600) * 1_000_000_000
+            with self.assertRaises(SnapshotUnavailable):
+                Key3Broker.signal_quote(broker)
+
     def setUp(self):
         self.store = Store(':memory:')
         self.addCleanup(self.store.db.close)

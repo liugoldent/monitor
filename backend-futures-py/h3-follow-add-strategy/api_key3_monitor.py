@@ -2,9 +2,11 @@
 from __future__ import annotations
 
 import argparse
+from contextlib import closing
 from datetime import datetime
 import os
 from pathlib import Path
+import sqlite3
 import sys
 import time
 
@@ -12,8 +14,9 @@ BASE = Path(__file__).resolve().parent
 BACKEND = BASE.parent
 sys.path[:0] = [str(BASE), str(BACKEND / 'h3-common'), str(BACKEND)]
 
-from api_key3_history import MarketPrices, TAIPEI, h2_history, h3_history
-from api_key3_strategy import ConditionalPortfolio, active_h2, active_h3
+from api_key3_history import MarketPrices, TAIPEI, local_trade_events, tradingview_events
+from api_key3_replay import RoutedHistory, SnapshotUnavailable, active_h2, active_h3, replay_trades
+from api_key3_strategy import ConditionalPortfolio
 from auto_rollover import AutomaticRollover, ROLLOVER_PHASES
 from broker import PyramidBroker
 from ef_trade_runtime import Notifications
@@ -24,6 +27,7 @@ from rollover import ledger_symbol
 from runtime import LedgerError, RolloverPause
 from shioaji_reconnect_watchdog import BrokerReconnectWatchdog
 from signal_journal import SignalJournal
+from strategy import number
 import shioaji_tmf_target as shared
 
 RUNTIME = BASE / 'runtime/api_key3'
@@ -32,6 +36,9 @@ SOURCE_H2 = BACKEND / 'telegram-relay-records/h2_signal_events.jsonl'
 SOURCE_H3 = BACKEND / 'telegram-relay-records/h3_signal_events.jsonl'
 HISTORY_H3 = BACKEND / 'tv_doc/h_trade.csv'
 MARKET = BACKEND / 'tv_doc/webhook_data_1min.csv'
+SNAPSHOT_TIMEOUT_MS = 2000
+SNAPSHOT_MAX_AGE_SECONDS = 10
+TAIPEI_OFFSET_SECONDS = TAIPEI.utcoffset(None).total_seconds()
 
 
 class Key3Broker(PyramidBroker):
@@ -45,6 +52,23 @@ class Key3Broker(PyramidBroker):
         super().check()
         if account_identity(self.api) != self.verified_identity:
             raise LedgerError('API_KEY3 連線期貨帳號已變動，停止策略委託')
+
+    def signal_quote(self):
+        self.check()
+        try:
+            contract = shared._contract(self.api, self.contract_code)
+            snapshot, = self.api.snapshots([contract], timeout=SNAPSHOT_TIMEOUT_MS)
+            price = number(snapshot.close, positive=True)
+            quoted = int(snapshot.ts) / 1_000_000_000
+            captured = time.time()
+            # Some SDK versions encode Taiwan wall time as a UTC epoch value.
+            if quoted > captured:
+                quoted -= TAIPEI_OFFSET_SECONDS
+            if snapshot.code != self.contract_code or not 0 <= captured - quoted <= SNAPSHOT_MAX_AGE_SECONDS:
+                raise ValueError('快照合約或時間無效')
+        except Exception as exc:
+            raise SnapshotUnavailable(f'永豐行情快照無效或查詢失敗（{type(exc).__name__}）') from exc
+        return self.contract_code, price, quoted, captured
 
 
 def load_env(path):
@@ -123,8 +147,9 @@ def seed_path():
     return Path(configured) if configured else local if local.is_file() else Path.home() / 'Downloads/h2.csv'
 
 
-def histories(cutoff, path):
-    return {'h2': h2_history(path, cutoff), 'h3': h3_history(HISTORY_H3, cutoff)}
+def history_seed(cutoff, h2_path, h3_path):
+    h3 = tradingview_events(h3_path, cutoff) if h3_path else local_trade_events(HISTORY_H3, cutoff)
+    return replay_trades(tradingview_events(h2_path, cutoff), h3)
 
 
 def show_history(curves):
@@ -138,6 +163,7 @@ def show_history(curves):
 
 
 def watch(engine, journals, poll):
+    last_failed_quote = None
     while True:
         engine.broker.check()
         if engine.broker.rollover.synchronize():
@@ -149,13 +175,20 @@ def watch(engine, journals, poll):
                     SignalJournal.arrival(pair[1][0]), pair[0].route != 'h'))
                 try:
                     handle_signal(engine, event)
+                except SnapshotUnavailable as exc:
+                    if event.get('signal_key') != last_failed_quote:
+                        last_failed_quote = event.get('signal_key')
+                        engine.notify(f'【API_KEY3】{last_failed_quote}｜{exc}｜本筆不送單')
+                    break
                 except RolloverPause:
                     break
                 journal.offset = next_offset
         time.sleep(poll)
 
 
-def run_session(store, notify, config, seeds, market, started_at, journals, poll):
+def run_session(store, notify, config, history, started_at, journals, poll):
+    required = [key for (key,) in store.db.execute("SELECT id FROM signals WHERE id GLOB 'h[23]-dual:*'")]
+    curves, targets = history.replay(required=required, before_at=started_at)
     api, sj = connect(store, config)
     try:
         watchdog = BrokerReconnectWatchdog(float(os.getenv('H3_REENTRY_RECONNECT_TIMEOUT_SECONDS', '120')))
@@ -171,14 +204,14 @@ def run_session(store, notify, config, seeds, market, started_at, journals, poll
             broker, lambda: logout(broker.api), lambda: connect(store, config)[0])
         symbol = ledger_symbol(store, shared.tmf_contract_code(api))
         broker.contract_code = symbol
-        engine = ConditionalPortfolio(store, broker, symbol, notify, seeds=seeds,
-                                      market=market, started_at=started_at)
+        engine = ConditionalPortfolio(store, broker, symbol, notify, started_at=started_at,
+                                      history=history, live_quote=broker.signal_quote)
         broker.rollover = AutomaticRollover(engine, RUNTIME)
         actual = None if rollover_pending else broker.startup_position()
-        show_history(engine.curves())
-        target = engine.strategy_positions().net
+        show_history(curves)
+        print(f'歷史重算目標｜H2 {targets.h2:+d}口｜H3 {targets.h3:+d}口｜合計 {targets.net:+d}口', flush=True)
         inventory = '換月原委託待核對' if actual is None else f'券商 {actual:+d}口'
-        notify(f'【API_KEY3】已啟動 H2／H3 條件跟單｜策略目標 {target:+d}口｜{inventory}')
+        notify(f'【API_KEY3】已啟動 H2／H3 條件跟單｜歷史重算目標 {targets.net:+d}口｜{inventory}')
         watch(engine, journals, poll)
     finally:
         logout(broker.api if 'broker' in locals() else api)
@@ -188,16 +221,36 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--check-config', action='store_true', help='回溯歷史並檢查本機設定；不登入')
     parser.add_argument('--h2-history', type=Path, help='TradingView H2 逐筆匯出 CSV')
+    parser.add_argument('--h3-history', type=Path, help='TradingView H3 逐筆匯出 CSV')
     args = parser.parse_args(argv)
     load_env(BACKEND / '.env')
     config = credentials()
     started_at = time.time()
     h2_path = args.h2_history or seed_path()
+    h3_path = args.h3_history
+    if h3_path is None:
+        configured_h3 = os.getenv('API_KEY3_H3_HISTORY')
+        local_h3 = RUNTIME / 'h3.csv'
+        h3_path = Path(configured_h3) if configured_h3 else local_h3 if local_h3.is_file() else None
     for path in (SOURCE_H2, SOURCE_H3, MARKET):
         if not path.is_file():
             raise LedgerError(f'缺少輸入檔：{path.name}')
+    seed = history_seed(started_at, h2_path, h3_path)
+    market = MarketPrices(MARKET)
+    index_started = time.monotonic()
+    market.refresh()
+    print(f'行情索引已就緒｜{time.monotonic() - index_started:.2f} 秒', flush=True)
+    history = RoutedHistory(seed, SOURCE_H2, SOURCE_H3, market)
+    ledger = RUNTIME / 'api_key3.sqlite'
     if args.check_config:
-        show_history(histories(started_at, h2_path))
+        if ledger.is_file():
+            with closing(sqlite3.connect(ledger.resolve().as_uri() + '?mode=ro', uri=True)) as db:
+                history.attach_quote_ledger(db)
+                curves, targets = history.replay()
+        else:
+            curves, targets = history.replay()
+        show_history(curves)
+        print(f'歷史重算目標｜H2 {targets.h2:+d}口｜H3 {targets.h3:+d}口｜合計 {targets.net:+d}口')
         try:
             expected_account()
         except LedgerError as exc:
@@ -210,20 +263,17 @@ def main(argv=None):
 
     RUNTIME.mkdir(parents=True, exist_ok=True)
     with FileLock(str(RUNTIME / 'monitor.lock'), timeout=0):
-        store = Store(RUNTIME / 'api_key3.sqlite')
+        store = Store(ledger)
         try:
-            exists = store.db.execute("SELECT 1 FROM sqlite_master WHERE name='api_key3_curves'").fetchone()
-            seeded = exists and store.db.execute('SELECT 1 FROM api_key3_curves WHERE id=1').fetchone()
-            seeds = None if seeded else histories(started_at, h2_path)
+            history.attach_quote_ledger(store.db, writable=True)
             notify = Notifications(lambda: os.getenv('DISCORD_INCREASE_INVESTMENT', ''),
                                    RECORDS / 'notifications.jsonl')
-            market = MarketPrices(MARKET)
             journals = (SignalJournal(SOURCE_H3, 'h', replay=True), SignalJournal(SOURCE_H2, 'h2', replay=True))
             poll = max(.1, float(os.getenv('H3_REENTRY_POLL_SECONDS', '0.25')))
             last_notice, last_time = None, 0
             while True:
                 try:
-                    run_session(store, notify, config, seeds, market, started_at, journals, poll)
+                    run_session(store, notify, config, history, started_at, journals, poll)
                 except Exception as exc:
                     reason = str(exc) if isinstance(exc, TradingError) else type(exc).__name__
                     now = time.monotonic()
