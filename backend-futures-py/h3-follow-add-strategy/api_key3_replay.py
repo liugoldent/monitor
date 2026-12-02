@@ -13,7 +13,7 @@ from strategy import number
 
 
 class SnapshotUnavailable(LedgerError):
-    """A live signal could not obtain a valid broker quote."""
+    """A live signal could not obtain a valid quote."""
 
 
 def h2_signal(event, now=None):
@@ -80,7 +80,10 @@ class RoutedHistory:
             with db:
                 db.execute('CREATE TABLE IF NOT EXISTS api_key3_signal_quotes ('
                            'signal_id TEXT PRIMARY KEY, signal_at REAL NOT NULL, contract TEXT NOT NULL, '
-                           'price TEXT NOT NULL, quote_at REAL NOT NULL, captured_at REAL NOT NULL)')
+                           'price TEXT NOT NULL, quote_at REAL NOT NULL, captured_at REAL NOT NULL, '
+                           "source TEXT NOT NULL DEFAULT 'sinopac_legacy')")
+                if 'source' not in {row[1] for row in db.execute('PRAGMA table_info(api_key3_signal_quotes)')}:
+                    db.execute("ALTER TABLE api_key3_signal_quotes ADD COLUMN source TEXT NOT NULL DEFAULT 'sinopac_legacy'")
         self.quote_db = db
 
     def saved_quotes(self):
@@ -90,17 +93,25 @@ class RoutedHistory:
         return {key: (at, price, captured) for key, at, price, captured in self.quote_db.execute(
             'SELECT signal_id, signal_at, price, captured_at FROM api_key3_signal_quotes')}
 
-    def save_live_quote(self, key, at, live_quote):
-        if key in self.failed_quotes:
-            raise SnapshotUnavailable(self.failed_quotes[key])
-        try:
-            contract, price, quoted, captured = live_quote()
-        except SnapshotUnavailable as exc:
-            self.failed_quotes[key] = str(exc)
-            raise
+    def save_live_quote(self, key, at, live_quote, bar_quote):
+        quote = None
+        if key not in self.failed_quotes:
+            try:
+                quote = live_quote()
+            except SnapshotUnavailable as exc:
+                self.failed_quotes[key] = str(exc)
+                print(f'【API_KEY3】{key}｜{exc}｜改用最新已收盤 MXF1! 1 分 K', flush=True)
+        if quote is None:
+            if bar_quote is None:
+                raise SnapshotUnavailable(self.failed_quotes[key])
+            quote = bar_quote()
+        contract, price, quoted, captured, source = quote
         with self.quote_db:
-            self.quote_db.execute('INSERT INTO api_key3_signal_quotes VALUES (?,?,?,?,?,?)',
-                                  (key, at, contract, str(price), quoted, captured))
+            self.quote_db.execute('INSERT INTO api_key3_signal_quotes '
+                                  '(signal_id,signal_at,contract,price,quote_at,captured_at,source) VALUES (?,?,?,?,?,?,?)',
+                                  (key, at, contract, str(price), quoted, captured, source))
+        self.failed_quotes.pop(key, None)
+        print(f'【API_KEY3】{key}｜MDD 取價 {price}｜來源 {source}', flush=True)
         return price, captured
 
     def events(self, leg, path):
@@ -131,7 +142,7 @@ class RoutedHistory:
         except (OSError, ValueError, KeyError, TypeError, AttributeError) as exc:
             raise LedgerError(f'API_KEY3 {leg.upper()} 訊號歷史無法核對：{exc}') from exc
 
-    def replay(self, through=None, *, required=(), before_at=None, live_quote=None):
+    def replay(self, through=None, *, required=(), before_at=None, live_quote=None, bar_quote=None):
         curves, targets = self.seed
         saved_quotes = self.saved_quotes()
         events = [item for leg, path in self.paths.items() for item in self.events(leg, path)]
@@ -144,6 +155,8 @@ class RoutedHistory:
             match = through is not None and key == through.get('signal_key')
             if match and event != through:
                 raise LedgerError('API_KEY3 即時訊號與歷史紀錄不一致')
+            if match and live_quote is None:
+                self.failed_quotes.pop(key, None)
             if at <= curves[leg].at:
                 if match:
                     return None
@@ -153,12 +166,12 @@ class RoutedHistory:
             if key in saved_quotes:
                 saved_at, price, captured = saved_quotes[key]
                 if saved_at != at:
-                    raise LedgerError('API_KEY3 永豐快照與訊號時間不符')
+                    raise LedgerError('API_KEY3 已存行情與訊號時間不符')
                 price = number(price, positive=True)
                 observed = max(observed, captured)
                 quote = lambda _: price
             elif match and live_quote is not None and direction != curves[leg].direction:
-                price, captured = self.save_live_quote(key, at, live_quote)
+                price, captured = self.save_live_quote(key, at, live_quote, bar_quote)
                 observed = max(observed, captured)
                 quote = lambda _: price
             curves, targets = advance(curves, targets, leg, direction, at, quote, observed=observed)

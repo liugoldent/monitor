@@ -306,6 +306,7 @@ services:
       - ./backend-futures-py/h3-follow-add-strategy:/app/backend-futures-py/h3-follow-add-strategy:ro
       - ./backend-futures-py/h3-follow-add-strategy/runtime/api_key3:/app/backend-futures-py/h3-follow-add-strategy/runtime/api_key3
       - ./backend-futures-py/h3-follow-add-strategy/records/api_key3:/app/backend-futures-py/h3-follow-add-strategy/records/api_key3
+      - ./backend-futures-py/h3-profit-protection-strategy/runtime/live:/app/backend-futures-py/h3-profit-protection-strategy/runtime/live:ro
       - ./backend-futures-py/h3-common:/app/backend-futures-py/h3-common:ro
       - ./backend-futures-py/h_signal.py:/app/backend-futures-py/h_signal.py:ro
       - ./backend-futures-py/shioaji_tmf_target.py:/app/backend-futures-py/shioaji_tmf_target.py:ro

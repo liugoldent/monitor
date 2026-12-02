@@ -4,6 +4,7 @@ from decimal import Decimal
 import json
 import os
 from pathlib import Path
+import sqlite3
 import sys
 import tempfile
 from types import SimpleNamespace
@@ -14,12 +15,15 @@ BASE = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(BASE), str(BASE.parent), str(BASE.parent / 'h3-common')]
 
 from api_key3_history import Curve, MarketPrices, PreviousBarPending
-from api_key3_monitor import Key3Broker, connect
+from api_key3_monitor import Key3Broker, LiveTrades, connect
+from api_key3_peer_fills import confirmed_fill
 from api_key3_replay import RoutedHistory, SnapshotUnavailable, replay_trades
 from api_key3_strategy import ConditionalPortfolio
+from api_key3_yahoo import yahoo_quote
 from h_core import Store, TradingError
 from net_positions import Positions, save_positions
 from reconcile import reconcile_filled_order
+from runtime import RolloverPause
 import shioaji_tmf_target as shared
 
 
@@ -319,7 +323,7 @@ class ConditionalTests(unittest.TestCase):
         engine = self.engine()
         engine.history.attach_quote_ledger(self.store.db, writable=True)
         at = START.timestamp() + 1
-        engine.live_quote = MagicMock(return_value=('TMFL6', Decimal('18900'), at, at + .1))
+        engine.live_quote = MagicMock(return_value=('TMFL6', Decimal('18900'), at, at + .1, 'sinopac_snapshot'))
         with patch.object(self, 'at', side_effect=PreviousBarPending):
             self.assertTrue(self.emit(engine, 'h3', -1, 1, 20000))
             self.assertEqual(self.broker.orders, [(-1, -1)])
@@ -328,25 +332,153 @@ class ConditionalTests(unittest.TestCase):
             restarted.history.attach_quote_ledger(self.store.db)
             curves, targets = restarted.history.replay()
             self.assertEqual((curves['h3'].drawdown, targets.h3), (1100, -1))
-        engine.live_quote.assert_called_once_with()
+        engine.live_quote.assert_called_once_with('h3-dual:1', -1, at)
 
-    def test_missing_snapshot_does_not_send_or_query_again(self):
+    def test_missing_live_price_and_bar_does_not_send_or_query_again(self):
         engine = self.engine()
         engine.history.attach_quote_ledger(self.store.db, writable=True)
         engine.live_quote = MagicMock(side_effect=SnapshotUnavailable('snapshot timed out'))
-        with self.assertRaises(SnapshotUnavailable):
+        engine.history.market = SimpleNamespace(at=self.at, latest_closed=MagicMock(side_effect=PreviousBarPending))
+        with self.assertRaises(RolloverPause):
             self.emit(engine, 'h3', -1, 1, 18900)
         event = json.loads(self.paths['h3'].read_text(encoding='utf-8'))
-        with self.assertRaises(SnapshotUnavailable):
+        with self.assertRaises(RolloverPause):
             engine.on_signal(event, now=START + timedelta(seconds=2))
-        engine.live_quote.assert_called_once_with()
+        engine.live_quote.assert_called_once_with('h3-dual:1', -1, START.timestamp() + 1)
         self.assertEqual(self.broker.orders, [])
         self.assertTrue(engine.on_signal(event, now=START + timedelta(seconds=32)))
         self.assertEqual(engine.curves()['h3'].drawdown, 1100)
         self.assertEqual(self.broker.orders, [])
 
+    def test_live_tradingview_fallback_uses_latest_closed_bar_across_minute_boundary(self):
+        engine = self.engine()
+        engine.history.attach_quote_ledger(self.store.db, writable=True)
+        engine.live_quote = MagicMock(side_effect=SnapshotUnavailable('all live quotes failed'))
+        path = self.paths['h3'].with_name('market.csv')
+        path.write_text('Record Time,Symbol,Timeframe,TradingView Time,Close\n'
+                        '2026-11-26 09:00:58,MXF1!,1,2026-11-26 09:00:00,20000\n'
+                        '2026-11-26 09:01:01,MXF1!,1,2026-11-26 09:01:00,20000\n', encoding='utf-8')
+        engine.history.market = MarketPrices(path)
+        with self.assertRaises(RolloverPause):
+            self.emit(engine, 'h3', -1, 59, 20000)
+        self.assertEqual(self.broker.orders, [])
+        event = json.loads(self.paths['h3'].read_text(encoding='utf-8'))
+        with path.open('a', encoding='utf-8') as handle:
+            handle.write('2026-11-26 09:01:02,MXF1!,1,2026-11-26 09:00:00,18900\n'
+                         '2026-11-26 09:01:02,MXF1!,1,2026-11-26 08:59:00,20000\n')
+        self.assertTrue(engine.on_signal(event, now=START + timedelta(seconds=3, minutes=1)))
+        engine.live_quote.assert_called_once_with('h3-dual:1', -1, START.timestamp() + 59)
+        self.assertEqual(self.broker.orders, [(-1, -1)])
+        self.assertEqual(engine.curves()['h3'].drawdown, 1100)
+        self.assertEqual(self.store.db.execute(
+            'SELECT price,quote_at,source FROM api_key3_signal_quotes').fetchone(),
+            ('18900', START.timestamp() + 60, 'tradingview_1m'))
+
+    def test_live_price_can_open_short_and_then_long_from_manual_flat(self):
+        engine = self.engine()
+        engine.history.attach_quote_ledger(self.store.db, writable=True)
+        at = START.timestamp()
+        engine.live_quote = MagicMock(side_effect=[
+            ('TMFL6', Decimal('18900'), at + 1, at + 1.1, 'sinopac_tick'),
+            ('TMFL6', Decimal('19500'), at + 3, at + 3.1, 'yahoo'),
+        ])
+        self.assertTrue(self.emit(engine, 'h3', -1, 1, 20000))
+        self.assertEqual(self.broker.orders, [(-1, -1)])
+        self.broker.actual = 0
+        self.assertTrue(self.emit(engine, 'h3', 1, 3, 20000))
+        self.assertEqual(self.broker.orders, [(-1, -1), (1, 1)])
+
 
 class AccountIsolationTests(unittest.TestCase):
+    def test_peer_fill_is_used_after_stale_tick_and_before_yahoo(self):
+        api = MagicMock()
+        stream = LiveTrades(api, SimpleNamespace(code='TMFL6'))
+        broker = SimpleNamespace(api=api, contract_code='TMFL6', check=MagicMock(),
+                                 live_trades=stream, snapshot_quote=MagicMock(
+                                     side_effect=SnapshotUnavailable('snapshot timed out')))
+        taipei_wall = START.replace(tzinfo=None) + timedelta(hours=8)
+        backup = ('TMFL6', Decimal('19000'), START.timestamp(), START.timestamp(), 'yahoo')
+        peer_price = (*backup[:4], 'api_key_fill')
+        signal = ('h3-dual:1', 1, START.timestamp())
+        with patch('api_key3_monitor.time.time', return_value=START.timestamp()) as clock, \
+                patch('api_key3_monitor.peer_fill_quote', side_effect=[peer_price, None]) as peer, \
+                patch('api_key3_monitor.yahoo_quote', return_value=backup) as yahoo:
+            for code, simulated in (('TMFA7', False), ('TMFL6', True), ('TMFL6', False)):
+                tick = SimpleNamespace(code=code, simtrade=simulated, close=20000, datetime=taipei_wall)
+                stream.on_tick(None, tick)
+                if code != 'TMFL6' or simulated:
+                    self.assertIsNone(stream.latest)
+            self.assertEqual(Key3Broker.signal_quote(broker, *signal),
+                             ('TMFL6', 20000, START.timestamp(), START.timestamp(), 'sinopac_tick'))
+            broker.snapshot_quote.assert_called_once_with()
+            peer.assert_not_called()
+            yahoo.assert_not_called()
+            clock.return_value += 11
+            self.assertEqual(Key3Broker.signal_quote(broker, *signal), peer_price)
+            peer.assert_called_once_with(*signal, 'TMFL6', 10)
+            yahoo.assert_not_called()
+            self.assertEqual(Key3Broker.signal_quote(broker, *signal), backup)
+            yahoo.assert_called_once_with('TMFL6', 10)
+            self.assertEqual(broker.snapshot_quote.call_count, 3)
+
+    def test_peer_fills_require_matching_fully_confirmed_order_and_fresh_timestamp(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'peer.sqlite'
+            db = sqlite3.connect(path)
+            try:
+                db.executescript('CREATE TABLE shioaji_order_state(id,payload); CREATE TABLE audit(id,at,event,detail);')
+                key = 'h3-dual:1'
+                at = START.timestamp()
+                logged_at = (START + timedelta(seconds=2)).isoformat()
+                resolved = dict(intent_id=key, contract_code='TMFL6', status='filled', trade_id='test',
+                                previous_position=1, target_position=0, actual_position=0,
+                                side='sell', quantity=1, filled_quantity=1)
+                order = dict(trigger=key, quantity=1, side='sell', previous=1, target=0)
+                with db:
+                    db.execute('INSERT INTO shioaji_order_state VALUES (1,?)', (json.dumps({'last_resolved': resolved}),))
+                    db.execute('INSERT INTO audit VALUES (1,?,?,?)',
+                               (logged_at, 'api_key_net_confirmed', json.dumps(dict(order, broker_fill_price='42001'))))
+                    db.execute('INSERT INTO audit VALUES (2,?,?,?)',
+                               (logged_at, 'protection_confirmed', json.dumps(dict(payload=order, confirmed_price='42003'))))
+                with patch('api_key3_peer_fills.time.time', return_value=at + 3) as clock:
+                    for source, price in (('api_key_fill', 42001), ('api_key2_fill', 42003)):
+                        self.assertEqual(confirmed_fill(path, source, key, -1, at, 'TMFL6', 10),
+                                         ('TMFL6', price, at + 2, at + 3, source))
+                        self.assertIsNone(confirmed_fill(path, source, 'h3-dual:2', -1, at, 'TMFL6', 10))
+                        self.assertIsNone(confirmed_fill(path, source, key, 1, at, 'TMFL6', 10))
+                        self.assertIsNone(confirmed_fill(path, source, key, -1, at, 'TMFA7', 10))
+                    clock.return_value = at + 13
+                    self.assertIsNone(confirmed_fill(path, 'api_key_fill', key, -1, at, 'TMFL6', 10))
+                    clock.return_value = at + 3
+                    resolved['filled_quantity'] = 0
+                    with db:
+                        db.execute('UPDATE shioaji_order_state SET payload=?', (json.dumps({'last_resolved': resolved}),))
+                    self.assertIsNone(confirmed_fill(path, 'api_key_fill', key, -1, at, 'TMFL6', 10))
+            finally:
+                db.close()
+
+    def test_yahoo_checks_exact_month_quote_timestamp_and_delay(self):
+        quote = dict(symbol='WTMZ6', exchange='TFE', exchangeDataDelayedBy=0,
+                     price={'raw': '41995'}, regularMarketTime=START.isoformat())
+        with patch('api_key3_yahoo.requests.get') as get, \
+                patch('api_key3_yahoo.time.time', return_value=START.timestamp() + 1) as clock:
+            def page():
+                get.return_value.text = '{"QuoteFundamental":{"quote":{"data":' + json.dumps(quote) + '}}}'
+            page()
+            self.assertEqual(yahoo_quote('TMFL6', 10),
+                             ('TMFL6', Decimal('41995'), START.timestamp(), START.timestamp() + 1, 'yahoo'))
+            self.assertTrue(get.call_args.args[0].endswith('/WTMZ6'))
+            clock.return_value += 10
+            with self.assertRaisesRegex(SnapshotUnavailable, '超出有效範圍'):
+                yahoo_quote('TMFL6', 10)
+            for change in ({'symbol': 'WTM&'}, {'exchangeDataDelayedBy': 15}):
+                original = quote.copy()
+                quote.update(change)
+                page()
+                with self.assertRaisesRegex(SnapshotUnavailable, '商品不符或報價有延遲'):
+                    yahoo_quote('TMFL6', 10)
+                quote = original
+
     def test_snapshot_accepts_taipei_wall_time_and_rejects_stale_price(self):
         captured = START.timestamp()
         api = MagicMock()
@@ -356,10 +488,10 @@ class AccountIsolationTests(unittest.TestCase):
         with patch('api_key3_monitor.time.time', return_value=captured), patch.object(shared, '_contract'):
             for shift in (0, 8 * 3600):
                 snapshot.ts = int(captured - 1 + shift) * 1_000_000_000
-                self.assertEqual(Key3Broker.signal_quote(broker), ('TMFL6', 20000, captured - 1, captured))
+                self.assertEqual(Key3Broker.snapshot_quote(broker), ('TMFL6', 20000, captured - 1, captured))
             snapshot.ts = int(captured - 11 + 8 * 3600) * 1_000_000_000
             with self.assertRaises(SnapshotUnavailable):
-                Key3Broker.signal_quote(broker)
+                Key3Broker.snapshot_quote(broker)
 
     def setUp(self):
         self.store = Store(':memory:')

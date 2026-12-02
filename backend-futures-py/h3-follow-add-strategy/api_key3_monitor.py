@@ -15,8 +15,10 @@ BACKEND = BASE.parent
 sys.path[:0] = [str(BASE), str(BACKEND / 'h3-common'), str(BACKEND)]
 
 from api_key3_history import MarketPrices, TAIPEI, local_trade_events, tradingview_events
+from api_key3_peer_fills import peer_fill_quote
 from api_key3_replay import RoutedHistory, SnapshotUnavailable, active_h2, active_h3, replay_trades
 from api_key3_strategy import ConditionalPortfolio
+from api_key3_yahoo import yahoo_quote
 from auto_rollover import AutomaticRollover, ROLLOVER_PHASES
 from broker import PyramidBroker
 from ef_trade_runtime import Notifications
@@ -41,8 +43,48 @@ SNAPSHOT_MAX_AGE_SECONDS = 10
 TAIPEI_OFFSET_SECONDS = TAIPEI.utcoffset(None).total_seconds()
 
 
+class LiveTrades:
+    """Cache the latest real trade for one SDK connection and delivery month."""
+
+    def __init__(self, api, contract):
+        self.api = api
+        self.contract = contract
+        self.code = contract.code
+        self.latest = None
+
+    def on_tick(self, exchange, tick):
+        if tick.code != self.code or tick.simtrade:
+            return
+        try:
+            price = number(tick.close, positive=True)
+            traded_at = tick.datetime
+            if traded_at.tzinfo is None:
+                traded_at = traded_at.replace(tzinfo=TAIPEI)
+            quoted = traded_at.timestamp()
+        except (AttributeError, OverflowError, ValueError):
+            return
+        if quoted > time.time():
+            return
+        previous = self.latest
+        if previous is None or quoted >= previous[1]:
+            self.latest = price, quoted
+        if previous is None:
+            print(f'【API_KEY3】已收到 {self.code} 即時成交行情', flush=True)
+
+    def read(self):
+        latest = self.latest
+        if latest is None:
+            return None
+        price, quoted = latest
+        captured = time.time()
+        if 0 <= captured - quoted <= SNAPSHOT_MAX_AGE_SECONDS:
+            return self.code, price, quoted, captured
+        return None
+
+
 class Key3Broker(PyramidBroker):
     account_label = 'API_KEY3'
+    live_trades = None
 
     def __init__(self, api, *args, **kwargs):
         self.verified_identity = account_identity(api)
@@ -53,21 +95,76 @@ class Key3Broker(PyramidBroker):
         if account_identity(self.api) != self.verified_identity:
             raise LedgerError('API_KEY3 連線期貨帳號已變動，停止策略委託')
 
-    def signal_quote(self):
+    def signal_quote(self, key, direction, at):
         self.check()
         try:
-            contract = shared._contract(self.api, self.contract_code)
-            snapshot, = self.api.snapshots([contract], timeout=SNAPSHOT_TIMEOUT_MS)
-            price = number(snapshot.close, positive=True)
-            quoted = int(snapshot.ts) / 1_000_000_000
-            captured = time.time()
-            # Some SDK versions encode Taiwan wall time as a UTC epoch value.
-            if quoted > captured:
-                quoted -= TAIPEI_OFFSET_SECONDS
-            if snapshot.code != self.contract_code or not 0 <= captured - quoted <= SNAPSHOT_MAX_AGE_SECONDS:
-                raise ValueError('快照合約或時間無效')
+            return (*self.snapshot_quote(), 'sinopac_snapshot')
+        except SnapshotUnavailable as exc:
+            stream = self.live_trades
+            if stream is not None and stream.api is self.api and stream.code == self.contract_code:
+                quote = stream.read()
+                if quote is not None:
+                    print(f'【API_KEY3】{exc}，改用 {stream.code} 即時成交', flush=True)
+                    return (*quote, 'sinopac_tick')
+            quote = peer_fill_quote(key, direction, at, self.contract_code, SNAPSHOT_MAX_AGE_SECONDS)
+            if quote is not None:
+                return quote
+            try:
+                return yahoo_quote(self.contract_code, SNAPSHOT_MAX_AGE_SECONDS)
+            except SnapshotUnavailable as yahoo_error:
+                raise SnapshotUnavailable(f'{exc}｜無有效永豐即時成交或同訊號成交｜{yahoo_error}') from yahoo_error
+
+    def subscribe_signal_quotes(self):
+        stream = self.live_trades
+        if stream is not None and stream.api is self.api:
+            if stream.code == self.contract_code:
+                return
+            try:
+                self.api.quote.unsubscribe(stream.contract, quote_type=self.sj.constant.QuoteType.Tick,
+                                           version=self.sj.constant.QuoteVersion.v1)
+            except Exception as exc:
+                print(f'【API_KEY3】{stream.code} 即時成交取消訂閱失敗（{type(exc).__name__}）', flush=True)
+        contract = shared._contract(self.api, self.contract_code)
+        stream = LiveTrades(self.api, contract)
+        self.live_trades = stream
+        try:
+            self.api.set_on_tick_fop_v1_callback(stream.on_tick)
+            self.api.quote.subscribe(contract, quote_type=self.sj.constant.QuoteType.Tick,
+                                     version=self.sj.constant.QuoteVersion.v1)
         except Exception as exc:
-            raise SnapshotUnavailable(f'永豐行情快照無效或查詢失敗（{type(exc).__name__}）') from exc
+            print(f'【API_KEY3】{stream.code} 即時成交訂閱失敗（{type(exc).__name__}），有訊號時使用快照', flush=True)
+        else:
+            print(f'【API_KEY3】已訂閱 {stream.code} 即時成交行情', flush=True)
+
+    def snapshot_quote(self):
+        try:
+            contract = shared._contract(self.api, self.contract_code)
+            snapshots = self.api.snapshots([contract], timeout=SNAPSHOT_TIMEOUT_MS)
+        except Exception as exc:
+            raise SnapshotUnavailable(f'永豐行情快照查詢失敗（{type(exc).__name__}）') from exc
+        if not isinstance(snapshots, (list, tuple)):
+            raise SnapshotUnavailable('永豐行情快照回傳格式無效')
+        if len(snapshots) != 1:
+            raise SnapshotUnavailable(f'永豐行情快照回傳 {len(snapshots)} 筆，預期 1 筆')
+        snapshot = snapshots[0]
+        code = getattr(snapshot, 'code', None)
+        if code != self.contract_code:
+            raise SnapshotUnavailable(f'永豐行情快照合約不符（收到 {code!r}，預期 {self.contract_code}）')
+        try:
+            price = number(getattr(snapshot, 'close', None), positive=True)
+        except ValueError as exc:
+            raise SnapshotUnavailable('永豐行情快照成交價無效') from exc
+        try:
+            quoted = int(getattr(snapshot, 'ts', None)) / 1_000_000_000
+        except (TypeError, ValueError, OverflowError) as exc:
+            raise SnapshotUnavailable('永豐行情快照時間格式無效') from exc
+        captured = time.time()
+        # Some SDK versions encode Taiwan wall time as a UTC epoch value.
+        if quoted > captured:
+            quoted -= TAIPEI_OFFSET_SECONDS
+        age = captured - quoted
+        if not 0 <= age <= SNAPSHOT_MAX_AGE_SECONDS:
+            raise SnapshotUnavailable(f'永豐行情快照時間超出有效範圍（距查詢 {age:.2f} 秒）')
         return self.contract_code, price, quoted, captured
 
 
@@ -167,6 +264,7 @@ def watch(engine, journals, poll):
     while True:
         engine.broker.check()
         if engine.broker.rollover.synchronize():
+            engine.broker.subscribe_signal_quotes()
             while True:
                 available = [(j, item) for j in journals if (item := j.peek()) is not None]
                 if not available:
@@ -208,6 +306,8 @@ def run_session(store, notify, config, history, started_at, journals, poll):
                                       history=history, live_quote=broker.signal_quote)
         broker.rollover = AutomaticRollover(engine, RUNTIME)
         actual = None if rollover_pending else broker.startup_position()
+        if not rollover_pending:
+            broker.subscribe_signal_quotes()
         show_history(curves)
         print(f'歷史重算目標｜H2 {targets.h2:+d}口｜H3 {targets.h3:+d}口｜合計 {targets.net:+d}口', flush=True)
         inventory = '換月原委託待核對' if actual is None else f'券商 {actual:+d}口'

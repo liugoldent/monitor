@@ -147,6 +147,7 @@ class MarketPrices:
     def __init__(self, path):
         self.path = path
         self.bars = {}
+        self.closed_bars = {}
         self.offset, self.identity = 0, None
         self.header = None
 
@@ -175,9 +176,14 @@ class MarketPrices:
                     continue
                 if recorded < bar:
                     continue
+                entry = recorded, quote
                 previous = self.bars.get(bar)
                 if previous is None or recorded < previous[0]:
-                    self.bars[bar] = recorded, quote
+                    self.bars[bar] = entry
+                if recorded >= bar + 60:
+                    previous = self.closed_bars.get(bar)
+                    if previous is None or recorded < previous[0]:
+                        self.closed_bars[bar] = entry
 
     def at(self, at):
         self.refresh()
@@ -186,3 +192,11 @@ class MarketPrices:
             minute = datetime.fromtimestamp(preceding_minute, TAIPEI)
             raise PreviousBarPending(f'缺少 MXF1! 上一根 1 分 K（{minute:%Y-%m-%d %H:%M}），等待行情')
         return self.bars[preceding_minute][1]
+
+    def latest_closed(self, at):
+        self.refresh()
+        minute = max((bar for bar, (recorded, _) in self.closed_bars.items()
+                      if recorded <= at), default=None)
+        if minute is None:
+            raise PreviousBarPending('尚未收到已收盤的 MXF1! 1 分 K')
+        return minute + 60, self.closed_bars[minute][1]

@@ -86,8 +86,23 @@ class ConditionalPortfolio(PortfolioEngine):
 
         fresh_signal = at >= self.started_at and parser(event, now=clock) is not None
         stored = self.strategy_positions()
+
+        def quote_within_signal_window():
+            quote = self.live_quote(key, direction, at)
+            if parser(event, now=datetime.fromtimestamp(quote[3], timezone.utc)) is None:
+                raise RolloverPause('行情回傳時訊號已過期，重新以歷史訊號處理')
+            return quote
+
+        def latest_bar_quote():
+            captured = now or datetime.now(timezone.utc)
+            if parser(event, now=captured) is None:
+                raise RolloverPause('行情回傳時訊號已過期，重新以歷史訊號處理')
+            quoted, price = self.history.market.latest_closed(captured.timestamp())
+            return self.symbol, price, quoted, captured.timestamp(), 'tradingview_1m'
+
+        live_quote = quote_within_signal_window if fresh_signal and self.live_quote is not None else None
         try:
-            replayed = self.history.replay(through=event, live_quote=self.live_quote if fresh_signal else None)
+            replayed = self.history.replay(through=event, live_quote=live_quote, bar_quote=latest_bar_quote)
         except PreviousBarPending as exc:
             if fresh_signal:
                 raise RolloverPause(str(exc)) from exc
