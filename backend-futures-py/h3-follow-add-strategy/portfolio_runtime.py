@@ -114,7 +114,7 @@ class PortfolioEngine(MddEngine):
             raise
         return True
 
-    def adjust_net(self, source, before, after, key, fresh, note, *, actual_before=None, api_key3_signal=None):
+    def adjust_net(self, source, before, after, key, fresh, note='', *, actual_before=None, api_key3_signal=None):
         target = after.net
         previous = before.net if actual_before is None else actual_before
         payload = dict(trigger=key, phase='net', strategy=source, previous=previous, target=target,
@@ -155,10 +155,14 @@ class PortfolioEngine(MddEngine):
             self.store.db.execute('INSERT INTO audit(at,event,detail) VALUES (?,?,?)',
                 (datetime.now(timezone.utc).isoformat(), 'api_key_net_confirmed', json.dumps(dict(
                     payload, broker_fill_price=(self.broker.confirmed_price if target != previous else None)))))
-        if api_key3_signal is not None and before == after and target == previous:
-            return
+        self.notify_net(payload, note)
+
+    def notify_net(self, payload, note):
+        source = payload['strategy']
+        previous, target = payload['previous'], payload['target']
+        positions = payload['positions_after']
         action = '淨部位不變，未送單' if target == previous else '差額成交及庫存已確認'
-        self.notify(f'【{self.account_label}｜{source.upper()}】H3 {after.h3:+d}口｜H2 {after.h2:+d}口｜'
+        self.notify(f'【{self.account_label}｜{source.upper()}】H3 {positions["h3"]:+d}口｜H2 {positions["h2"]:+d}口｜'
                     f'淨部位 {previous:+d} → {target:+d}口｜{action}' + (f'｜{note}' if note else ''))
 
 

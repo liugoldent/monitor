@@ -30,6 +30,7 @@ class Curve:
     entry: str | None = None
     at: float = 0
     closed: int = 0
+    max_drawdown: str | None = None
 
     @property
     def drawdown(self):
@@ -42,8 +43,10 @@ class Curve:
         equity = number(self.equity) + pnl
         peak = max(number(self.peak), equity)
         drawdown = peak - equity
+        max_drawdown = max(drawdown, number(self.max_drawdown or '0'))
         losses = self.losses + 1 if pnl < 0 else 0
-        return replace(self, equity=str(equity), peak=str(peak), losses=losses,
+        return replace(self, equity=str(equity), peak=str(peak),
+                       max_drawdown=str(max_drawdown), losses=losses,
                        large_loss=bool(drawdown and (self.large_loss or pnl <= -1000)),
                        longest_streak=max(self.longest_streak, losses) if drawdown else 0,
                        drawdown_750_at=(self.drawdown_750_at if self.drawdown_750_at is not None

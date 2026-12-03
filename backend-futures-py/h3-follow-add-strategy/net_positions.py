@@ -2,6 +2,7 @@
 from dataclasses import asdict, dataclass
 import json
 
+from api_key3_history import Curve
 from h_core import TradingError
 
 
@@ -45,7 +46,10 @@ def verify_api_key3_signal(store, payload):
     if signal is None:
         return
     row = store.db.execute('SELECT payload FROM api_key3_curves WHERE id=1').fetchone()
-    if (not row or json.loads(row[0]) != signal['before']
+    stored = json.loads(row[0]) if row else {}
+    before = signal['before']
+    if (stored.keys() != before.keys()
+            or any(Curve(**stored[leg]) != Curve(**before[leg]) for leg in before)
             or store.db.execute('SELECT 1 FROM signals WHERE id=?', (payload['trigger'],)).fetchone()):
         raise TradingError('API_KEY3 虛擬歷史或訊號帳本已變動，保持保護')
 

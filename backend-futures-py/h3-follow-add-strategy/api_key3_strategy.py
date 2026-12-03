@@ -4,11 +4,12 @@ from datetime import datetime, timezone
 import json
 
 from api_key3_history import Curve, PreviousBarPending
-from api_key3_replay import h2_signal, reported_time
+from api_key3_replay import active_h2, active_h3, h2_signal, reported_time
 from h3_signal_retry import signal_step
 from net_positions import Positions, commit_api_key3_signal, save_positions
 from portfolio_runtime import PortfolioEngine
 from runtime import Engine, LedgerError, RolloverPause, signal
+from strategy import number
 
 
 class ConditionalPortfolio(PortfolioEngine):
@@ -36,6 +37,52 @@ class ConditionalPortfolio(PortfolioEngine):
         if any(abs(q) > 1 for q in (positions.h2, positions.h3)):
             raise LedgerError('API_KEY3 策略口數超過單邊各 1 口')
         return positions
+
+    def notify_net(self, payload, note):
+        plan = payload['api_key3_signal']
+        h2, h3 = (Curve(**plan['after'][leg]) for leg in ('h2', 'h3'))
+        reasons = {}
+        if h2.longest_streak >= 4:
+            reasons['h2'] = f'先前連輸 {h2.longest_streak} 筆，尚未回到前高'
+        elif active_h2(h2, h3):
+            reasons['h2'] = 'H3 回撤曾達 750 點，尚未回到前高'
+        if h3.large_loss:
+            reasons['h3'] = '先前單筆虧損達 1,000 點，尚未回到前高'
+        elif active_h3(h3):
+            reasons['h3'] = f'先前連輸 {h3.longest_streak} 筆，尚未回到前高'
+
+        source = payload['strategy']
+        before, after = payload['positions_before'], payload['positions_after']
+        lines = [f'【API_KEY3｜{source.upper()} 訊號】', '']
+        for leg, curve in (('h2', h2), ('h3', h3)):
+            reason = reasons.get(leg)
+            previous, target = before[leg], after[leg]
+            if target:
+                direction = '多' if target > 0 else '空'
+                if previous == target:
+                    action = '維持'
+                elif previous:
+                    action = f'收到翻{direction}訊號後轉為'
+                else:
+                    action = '跟單'
+                details = f'{reason}，{action}{direction} {abs(target)} 口'
+            elif leg == source and plan['direction'] == 0:
+                details = '收到平倉訊號，目標 0 口'
+            elif previous:
+                details = '已回到前高，跟單條件解除，目標歸零'
+            elif reason:
+                details = f'{reason}，等待下一次進場訊號，目標 0 口'
+            else:
+                details = '跟單條件未啟動，目標 0 口'
+            mdd = '無歷史紀錄' if curve.max_drawdown is None else f'{number(curve.max_drawdown):,f} 點'
+            lines.append(f'- **{leg.upper()}**：{details}。MDD {mdd}')
+
+        target = payload['target']
+        delta = target - payload['previous']
+        net = f'淨{"多" if target > 0 else "空"} {abs(target)} 口' if target else '淨部位 0 口'
+        order = f'本次{"買進" if delta > 0 else "賣出"} {abs(delta)} 口' if delta else '本次未下單'
+        lines.extend(('', f'**總計**：{net}，{order}。'))
+        self.notify('\n'.join(lines))
 
     def curves(self):
         try:
@@ -110,7 +157,6 @@ class ConditionalPortfolio(PortfolioEngine):
         if replayed is None:
             return False
         curves, before, after = replayed
-        h2, h3 = curves['h2'], curves['h3']
         plan = {
             'before': {name: asdict(curve) for name, curve in prior.items()},
             'after': {name: asdict(curve) for name, curve in curves.items()},
@@ -148,9 +194,8 @@ class ConditionalPortfolio(PortfolioEngine):
                                  lambda: Engine.validate_position(self, require_match=False))
         preflight()
         self.project_history(stored, before, key)
-        note = f'H2 回撤 {h2.drawdown:f}點／連輸 {h2.losses}筆｜H3 回撤 {h3.drawdown:f}點／連輸 {h3.losses}筆'
         try:
-            self.adjust_net(source, before, after, key, preflight, note,
+            self.adjust_net(source, before, after, key, preflight,
                             actual_before=actual, api_key3_signal=plan)
         except RolloverPause:
             raise

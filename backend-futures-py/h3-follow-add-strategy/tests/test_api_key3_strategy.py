@@ -61,6 +61,7 @@ class ConditionalTests(unittest.TestCase):
         self.store = Store(':memory:')
         self.addCleanup(self.store.db.close)
         self.broker = Broker()
+        self.messages = []
         self.prices = {}
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
@@ -74,7 +75,7 @@ class ConditionalTests(unittest.TestCase):
         if seed is None:
             seed = {'h2': h2 or initial, 'h3': h3 or initial}, Positions()
         history = RoutedHistory(seed, self.paths['h2'], self.paths['h3'], self)
-        return ConditionalPortfolio(self.store, self.broker, 'TMFL6',
+        return ConditionalPortfolio(self.store, self.broker, 'TMFL6', self.messages.append,
                                     history=history, started_at=START.timestamp())
 
     def at(self, at):
@@ -108,6 +109,39 @@ class ConditionalTests(unittest.TestCase):
         self.emit(engine, 'h3', 1, 2, 18000)
         self.assertEqual(engine.strategy_positions(), Positions())
         self.assertEqual(self.broker.orders, [(-1, -1), (1, 0)])
+        self.assertEqual(engine.curves()['h3'].drawdown, 0)
+        self.assertIn('MDD 1,000 點', self.messages[-1])
+        self.assertIn('已回到前高，跟單條件解除，目標歸零', self.messages[-1])
+        self.assertIn('淨部位 0 口，本次買進 1 口', self.messages[-1])
+
+    def test_signal_updates_curves_saved_before_mdd_was_recorded(self):
+        engine = self.engine()
+        with self.store.db:
+            saved = json.loads(self.store.db.execute('SELECT payload FROM api_key3_curves').fetchone()[0])
+            for curve in saved.values():
+                del curve['max_drawdown']
+            self.store.db.execute('UPDATE api_key3_curves SET payload=?', (json.dumps(saved),))
+
+        self.assertTrue(self.emit(engine, 'h3', -1, 1, 19000))
+        self.assertIn('MDD 1,000 點', self.messages[-1])
+
+    def test_short_flip_notification_explains_both_targets_and_difference_order(self):
+        h2 = Curve(equity='-1100', longest_streak=5, direction=-1, entry='20000',
+                   at=START.timestamp()-120, closed=10, max_drawdown='1750')
+        h3 = Curve(equity='-1505', large_loss=True, direction=1, entry='20000',
+                   at=START.timestamp()-120, closed=10, max_drawdown='1505')
+        engine = self.engine(seed=({'h2': h2, 'h3': h3}, Positions(h2=-1, h3=1)))
+        self.emit(engine, 'h3', -1, 1, 20746)
+        self.assertEqual(self.broker.orders, [(-2, -2)])
+        self.assertEqual(self.messages, [
+            '【API_KEY3｜H3 訊號】\n\n'
+            '- **H2**：先前連輸 5 筆，尚未回到前高，維持空 1 口。MDD 1,750 點\n'
+            '- **H3**：先前單筆虧損達 1,000 點，尚未回到前高，收到翻空訊號後轉為空 1 口。MDD 1,505 點\n\n'
+            '**總計**：淨空 2 口，本次賣出 2 口。'
+        ])
+        self.emit(engine, 'h3', -1, 2, 20746)
+        self.assertEqual(self.broker.orders, [(-2, -2)])
+        self.assertIn('淨空 2 口，本次未下單', self.messages[-1])
 
     def test_fresh_signal_targets_short_one_from_actual_long_one(self):
         engine = self.engine()
