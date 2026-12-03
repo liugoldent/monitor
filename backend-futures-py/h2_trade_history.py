@@ -63,7 +63,7 @@ def closed_tradingview_trades(path):
     return trades
 
 
-def write_trades(path, trades):
+def write_trades(path, trades, *, prefix=""):
     """Publish the full CSV atomically, including both rows of a reversal."""
     temporary = None
     try:
@@ -71,7 +71,12 @@ def write_trades(path, trades):
                                 prefix=f".{path.name}.", delete=False) as handle:
             temporary = Path(handle.name)
             writer = csv.DictWriter(handle, fieldnames=FIELDS)
-            writer.writeheader()
+            if prefix:
+                handle.write(prefix)
+                if not prefix.endswith(("\n", "\r")):
+                    handle.write("\r\n")
+            else:
+                writer.writeheader()
             writer.writerows(trades)
         temporary.replace(path)
     finally:

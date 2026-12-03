@@ -72,6 +72,8 @@ services:
     volumes:
       - ./backend-futures-py/telegram_signal_relay.py:/app/backend-futures-py/telegram_signal_relay.py:ro
       - ./backend-futures-py/h2_trade_history.py:/app/backend-futures-py/h2_trade_history.py:ro
+      - ./backend-futures-py/strategy_trade_sync.py:/app/backend-futures-py/strategy_trade_sync.py:ro
+      - ./backend-futures-py/h3-follow-add-strategy/runtime:/app/backend-futures-py/h3-follow-add-strategy/runtime:ro
       - ./backend-futures-py/chart_mongo.py:/app/backend-futures-py/chart_mongo.py:ro
       - ./backend-futures-py/h_signal.py:/app/backend-futures-py/h_signal.py:ro
       - ./backend-futures-py/h3_entry_watch.py:/app/backend-futures-py/h3_entry_watch.py:ro

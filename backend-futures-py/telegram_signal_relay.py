@@ -19,10 +19,10 @@ from zoneinfo import ZoneInfo
 import requests
 from telethon import TelegramClient, events
 
-from h2_trade_history import FIELDS as H2_TRADE_FIELDS, replay_h2_signals
 from h_signal import h2_direction, is_h_signal, parse_h_direction, parse_h_event_direction
 from h_signal import normalize_h_record_message as _normalize_h_record_message
-from chart_mongo import mirror_csv_file, mirror_row
+from chart_mongo import mirror_batch, mirror_row
+from strategy_trade_sync import StrategyTradeSync
 
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -45,6 +45,8 @@ TV_DOC_DIR = BASE_DIR / "tv_doc"
 EF_SIGNAL_LOG_PATH = TV_DOC_DIR / "six_strategy_signal_events.csv"
 H_TRADE_LOG_PATH = TV_DOC_DIR / "h_trade.csv"
 H2_TRADE_LOG_PATH = TV_DOC_DIR / "h2_trade.csv"
+API_KEY3_LEDGER_PATH = BASE_DIR / "h3-follow-add-strategy/runtime/api_key3/api_key3.sqlite"
+API_KEY_LEDGER_PATH = API_KEY3_LEDGER_PATH.parents[1] / "api_key.sqlite"
 WEBHOOK_DATA_1MIN_PATH = TV_DOC_DIR / "webhook_data_1min.csv"
 MXF_VALUE_CSV_PATH = TV_DOC_DIR / "mxf_value.csv"
 H_POSITION_EVENT_PATH = RECORDS_DIR / "h_position_events.csv"
@@ -94,7 +96,6 @@ EF_SIGNAL_FIELDS = [
     "raw_strategy_code", "strategy_name", "previous_position",
     "new_position", "action", "side", "quantity", "signal",
 ]
-H_TRADE_FIELDS = ["timestamp", "action", "side", "price", "pnl", "quantity"]
 H_POSITION_EVENT_FIELDS = [
     "received_at", "event_key", "source", "action", "previous_position",
     "new_position", "raw_message",
@@ -387,25 +388,6 @@ def record_ef_signal(
     return True
 
 
-def _latest_h_trade() -> tuple[int, float | None]:
-    if not H_TRADE_LOG_PATH.exists():
-        return 0, None
-    position = 0
-    entry_price = None
-    with H_TRADE_LOG_PATH.open(newline="", encoding="utf-8") as handle:
-        for row in csv.DictReader(handle):
-            if row.get("action") == "enter":
-                quantity = int(float(row.get("quantity") or 1))
-                position = quantity if row.get("side") == "bull" else -quantity
-                try:
-                    entry_price = float(row.get("price") or "")
-                except ValueError:
-                    entry_price = None
-            elif row.get("action") == "exiting":
-                position, entry_price = 0, None
-    return position, entry_price
-
-
 def _latest_mxf_close(cutoff: datetime) -> float | None:
     if not WEBHOOK_DATA_1MIN_PATH.exists():
         return None
@@ -491,50 +473,6 @@ def build_ef_discord_message(text: str, received_at: datetime) -> str | None:
     )
 
 
-def record_h_trade(text: str, received_at: datetime) -> bool:
-    target = parse_h_direction(text)
-    if target is None:
-        return False
-    previous, entry_price = _latest_h_trade()
-    # H is recorded as a one-unit direction. Repeated same-direction notices
-    # are receipts, not new trades.
-    previous = 1 if previous > 0 else -1 if previous < 0 else 0
-    if previous == target:
-        return True
-
-    timestamp = received_at.strftime("%Y-%m-%d %H:%M:%S")
-    price = _latest_mxf_close(received_at)
-    if previous:
-        pnl: float | str = ""
-        if price is not None and entry_price is not None:
-            pnl = round((price - entry_price) * previous * 10, 2)
-        _append_csv(
-            H_TRADE_LOG_PATH,
-            H_TRADE_FIELDS,
-            {
-                "timestamp": timestamp,
-                "action": "exiting",
-                "side": "bull" if previous > 0 else "bear",
-                "price": "" if price is None else price,
-                "pnl": pnl,
-                "quantity": 1,
-            },
-        )
-    _append_csv(
-        H_TRADE_LOG_PATH,
-        H_TRADE_FIELDS,
-        {
-            "timestamp": timestamp,
-            "action": "enter",
-            "side": "bull" if target > 0 else "bear",
-            "price": "" if price is None else price,
-            "pnl": "",
-            "quantity": 1,
-        },
-    )
-    return True
-
-
 def record_h_signal(
     text: str,
     received_at: datetime,
@@ -558,8 +496,7 @@ def record_h_signal(
                 "raw_message": _normalize_h_record_message(text),
             },
         )
-    # Keep the requested legacy analytical file synchronized as well.
-    return record_h_trade(text, received_at)
+    return True
 
 
 def _now_text() -> str:
@@ -782,25 +719,17 @@ async def relay_to_discord(base_record: dict[str, Any], content: str) -> None:
 
 SESSION_PATH.parent.mkdir(parents=True, exist_ok=True)
 client = TelegramClient(str(SESSION_PATH), API_ID, API_HASH)
-h2_history_lock = asyncio.Lock()
 
 
-async def sync_h2_history() -> None:
-    async with h2_history_lock:
+async def monitor_trade_history() -> None:
+    sync = StrategyTradeSync(TV_DOC_DIR, RECORDS_DIR, API_KEY3_LEDGER_PATH, mirror_batch,
+                             fallback_ledger=API_KEY_LEDGER_PATH)
+    while True:
         try:
-            added = await asyncio.to_thread(
-                replay_h2_signals, H2_TRADE_LOG_PATH, EVENT_LOG_PATH, WEBHOOK_DATA_1MIN_PATH
-            )
-        except (OSError, ValueError, csv.Error) as exc:
-            print(f"H2 CSV 更新失敗: {exc}")
-        else:
-            if added:
-                print(f"H2 CSV 新增 {added} 筆進出場紀錄")
-        try:
-            await asyncio.to_thread(mirror_csv_file, "h2_trade.csv", H2_TRADE_LOG_PATH, H2_TRADE_FIELDS)
+            await asyncio.to_thread(sync.run_once)
         except Exception as exc:
-            # Keep receiving and relaying Telegram signals if Atlas is unavailable.
-            print(f"MongoDB H2 history mirror failed: {type(exc).__name__}", flush=True)
+            print(f"【策略紀錄】讀取同步狀態失敗，稍後重試：{type(exc).__name__}: {exc}", flush=True)
+        await asyncio.sleep(10)
 
 
 @client.on(events.NewMessage)
@@ -831,7 +760,7 @@ async def telegram_message_handler(event) -> None:
             relay_delay = (datetime.now(TZ) - received_at).total_seconds()
             print(f"H2 訊息 #{event.id} 抵達已過 {arrival_age:.2f} 秒，轉送服務寫入耗時 {relay_delay:.2f} 秒",
                   flush=True)
-        await asyncio.gather(sync_h2_history(), relay_to_discord(base_record, text))
+        await relay_to_discord(base_record, text)
         return
 
     h_new_transition = False
@@ -895,8 +824,8 @@ async def relay_main() -> None:
     print("策略計算與券商下單：停用")
     startup_notifications_sent = os.getenv("TELEGRAM_RELAY_SKIP_STARTUP_NOTICE") == "1"
     watcher = asyncio.create_task(monitor_consultant_signal_log())
+    history = asyncio.create_task(monitor_trade_history())
     try:
-        await sync_h2_history()
         while True:
             try:
                 await client.start()
@@ -915,7 +844,8 @@ async def relay_main() -> None:
         print("收到停止指令，結束接收。")
     finally:
         watcher.cancel()
-        await asyncio.gather(watcher, return_exceptions=True)
+        history.cancel()
+        await asyncio.gather(watcher, history, return_exceptions=True)
 
 
 def main() -> None:
