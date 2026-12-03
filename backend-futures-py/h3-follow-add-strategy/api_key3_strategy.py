@@ -9,7 +9,6 @@ from h3_signal_retry import signal_step
 from net_positions import Positions, commit_api_key3_signal, save_positions
 from portfolio_runtime import PortfolioEngine
 from runtime import Engine, LedgerError, RolloverPause, signal
-from strategy import number
 
 
 class ConditionalPortfolio(PortfolioEngine):
@@ -74,8 +73,8 @@ class ConditionalPortfolio(PortfolioEngine):
                 details = f'{reason}，等待下一次進場訊號，目標 0 口'
             else:
                 details = '跟單條件未啟動，目標 0 口'
-            mdd = '無歷史紀錄' if curve.max_drawdown is None else f'{number(curve.max_drawdown):,f} 點'
-            lines.append(f'- **{leg.upper()}**：{details}。MDD {mdd}')
+            drawdown = f'{curve.drawdown.normalize():,f}'
+            lines.append(f'- **{leg.upper()}**：{details}。距前高 {drawdown} 點')
 
         target = payload['target']
         delta = target - payload['previous']

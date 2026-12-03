@@ -110,7 +110,7 @@ class ConditionalTests(unittest.TestCase):
         self.assertEqual(engine.strategy_positions(), Positions())
         self.assertEqual(self.broker.orders, [(-1, -1), (1, 0)])
         self.assertEqual(engine.curves()['h3'].drawdown, 0)
-        self.assertIn('MDD 1,000 點', self.messages[-1])
+        self.assertIn('目標歸零。距前高 0 點', self.messages[-1])
         self.assertIn('已回到前高，跟單條件解除，目標歸零', self.messages[-1])
         self.assertIn('淨部位 0 口，本次買進 1 口', self.messages[-1])
 
@@ -123,10 +123,10 @@ class ConditionalTests(unittest.TestCase):
             self.store.db.execute('UPDATE api_key3_curves SET payload=?', (json.dumps(saved),))
 
         self.assertTrue(self.emit(engine, 'h3', -1, 1, 19000))
-        self.assertIn('MDD 1,000 點', self.messages[-1])
+        self.assertIn('距前高 1,000 點', self.messages[-1])
 
     def test_short_flip_notification_explains_both_targets_and_difference_order(self):
-        h2 = Curve(equity='-1100', longest_streak=5, direction=-1, entry='20000',
+        h2 = Curve(equity='-1100.0', longest_streak=5, direction=-1, entry='20000',
                    at=START.timestamp()-120, closed=10, max_drawdown='1750')
         h3 = Curve(equity='-1505', large_loss=True, direction=1, entry='20000',
                    at=START.timestamp()-120, closed=10, max_drawdown='1505')
@@ -135,8 +135,8 @@ class ConditionalTests(unittest.TestCase):
         self.assertEqual(self.broker.orders, [(-2, -2)])
         self.assertEqual(self.messages, [
             '【API_KEY3｜H3 訊號】\n\n'
-            '- **H2**：先前連輸 5 筆，尚未回到前高，維持空 1 口。MDD 1,750 點\n'
-            '- **H3**：先前單筆虧損達 1,000 點，尚未回到前高，收到翻空訊號後轉為空 1 口。MDD 1,505 點\n\n'
+            '- **H2**：先前連輸 5 筆，尚未回到前高，維持空 1 口。距前高 1,100 點\n'
+            '- **H3**：先前單筆虧損達 1,000 點，尚未回到前高，收到翻空訊號後轉為空 1 口。距前高 759 點\n\n'
             '**總計**：淨空 2 口，本次賣出 2 口。'
         ])
         self.emit(engine, 'h3', -1, 2, 20746)
