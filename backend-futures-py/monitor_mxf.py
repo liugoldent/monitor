@@ -3,8 +3,10 @@ import csv
 import math
 import io
 import json
+import sqlite3
 from collections import deque
 from concurrent.futures import ThreadPoolExecutor, as_completed
+from contextlib import closing
 from pathlib import Path
 import requests
 import time
@@ -19,9 +21,8 @@ DISCORD_MXF_VALUE_WEBHOOK_ENV = "DISCORD_MXF_VALUE_WEBHOOK_URL"
 LAST_ALERT_STATE: str | None = None
 LAST_ALIVE_SENT_SLOT: tuple[str, int] | None = None
 H_TRADE_CSV_PATH = Path(__file__).resolve().parent / "tv_doc" / "h_trade.csv"
-H2_TRADE_CSV_PATH = H_TRADE_CSV_PATH.with_name("h2_trade.csv")
+API_KEY3_LEDGER_PATH = H_TRADE_CSV_PATH.parent.parent / "h3-follow-add-strategy" / "runtime" / "api_key3" / "api_key3.sqlite"
 WEBHOOK_DATA_1MIN_PATH = Path(__file__).resolve().parent / "tv_doc" / "webhook_data_1min.csv"
-H3_SIGNAL_PATH = Path(__file__).resolve().parent / "telegram-relay-records" / "h3_signal_events.jsonl"
 MTX_BVAV_AVG_WINDOW = 23
 MXF_CSV_HEADER = ["time", "tx_bvav", "mtx_bvav", "mtx_tbta", "mtx_bvav_avg", "signal", "trend"]
 
@@ -367,63 +368,30 @@ def read_latest_mxf_close() -> tuple[datetime, float] | None:
     return None if latest is None else (latest[0][0], latest[1])
 
 
-def read_recent_h3_signals():
+def read_api_key3_curves() -> dict:
+    """Read both strategies from the same committed single-contract snapshot."""
+    if not API_KEY3_LEDGER_PATH.exists():
+        return {}
+    uri = API_KEY3_LEDGER_PATH.as_uri() + "?mode=ro"
+    with closing(sqlite3.connect(uri, uri=True, timeout=1)) as db:
+        row = db.execute("SELECT payload FROM api_key3_curves WHERE id=1").fetchone()
+    curves = json.loads(row[0]) if row else {}
+    if not isinstance(curves, dict):
+        raise ValueError("Invalid API_KEY3 curves")
+    return curves
+
+
+def build_strategy_pnl_line(leg: str, curve: dict | None, close: float | None) -> str:
+    prefix = f"{leg.upper()} 單口未實現損益："
     try:
-        with H3_SIGNAL_PATH.open("rb") as handle:
-            tail = read_complete_tail(handle)
-    except FileNotFoundError:
-        return
-    for line in reversed(tail.splitlines()):
-        if line.strip():
-            yield json.loads(line)
-
-
-def build_h3_pnl_line(close: float | None) -> str:
-    prefix = "H3 單口未實現損益："
-    trade = None
-    for row in read_recent_csv_rows(H_TRADE_CSV_PATH):
-        if row.get("action") in {"enter", "exiting"}:
-            trade = row
-
-    trade_time = datetime.fromisoformat(trade["timestamp"]).replace(tzinfo=TZ) if trade else None
-    for index, signal in enumerate(read_recent_h3_signals()):
-        signal_time = datetime.fromisoformat(signal["received_at"]).astimezone(TZ)
-        if trade_time is not None and signal_time < trade_time:
-            break
-        if index == 0 and signal["direction"] == 0:
-            return prefix + "空手"
-        side = {0: None, 1: "bull", -1: "bear"}[signal["direction"]]
-        if trade is None or trade["action"] != "enter" or trade["side"] != side:
-            return prefix + "等待進場紀錄同步"
-
-    if trade is None:
-        return prefix + "無交易紀錄"
-    if trade["action"] == "exiting":
-        return prefix + "空手"
-    entry = _to_float(trade.get("price"))
-    if entry is None or not math.isfinite(entry) or entry <= 0:
-        return prefix + "缺少進場價"
-    if close is None:
-        return prefix + "缺少收盤價"
-    side, direction = {"bull": ("多單", 1), "bear": ("空單", -1)}[trade["side"]]
-    points = (close - entry) * direction if close != entry else 0
-    return f"{prefix}{points:+,.2f} 點（{side}，進場 {entry:g}）"
-
-
-def build_h2_pnl_line(close: float | None) -> str:
-    prefix = "H2 單口未實現損益："
-    try:
-        trade = None
-        for row in read_recent_csv_rows(H2_TRADE_CSV_PATH):
-            if row.get("action") in {"enter", "exiting"}:
-                trade = row
-        if trade is None:
+        if curve is None:
             return prefix + "無交易紀錄"
-        if trade["action"] == "exiting":
+        direction = curve["direction"]
+        if direction == 0:
             return prefix + "空手"
-        side, direction = {"bull": ("多單", 1), "bear": ("空單", -1)}[trade["side"]]
-        entry = _to_float(trade.get("price"))
-    except (OSError, ValueError, TypeError, KeyError, csv.Error):
+        side = {1: "多單", -1: "空單"}[direction]
+        entry = _to_float(curve["entry"])
+    except (ValueError, TypeError, KeyError):
         return prefix + "交易紀錄無法讀取"
 
     if entry is None or not math.isfinite(entry) or entry <= 0:
@@ -445,10 +413,13 @@ def build_goodway_market_context() -> str:
         bar_time, close = quote
         price_line = f"TradingView MXF1! 1 分鐘 close：{close:g}（{bar_time:%Y-%m-%d %H:%M:%S}）"
     try:
-        pnl_line = build_h3_pnl_line(quote[1] if quote else None)
-    except (OSError, ValueError, TypeError, KeyError, csv.Error):
-        pnl_line = "H3 單口未實現損益：交易紀錄無法讀取"
-    return "\n".join((price_line, pnl_line, build_h2_pnl_line(quote[1] if quote else None)))
+        curves = read_api_key3_curves()
+    except (OSError, ValueError, sqlite3.Error):
+        return "\n".join((price_line, "H3 單口未實現損益：交易紀錄無法讀取",
+                         "H2 單口未實現損益：交易紀錄無法讀取"))
+    close = quote[1] if quote else None
+    return "\n".join((price_line, build_strategy_pnl_line("h3", curves.get("h3"), close),
+                     build_strategy_pnl_line("h2", curves.get("h2"), close)))
 
 
 class GoodwayOpeningAlerts:
