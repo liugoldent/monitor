@@ -252,8 +252,9 @@ def history_seed(cutoff, h2_path, h3_path):
 def show_history(curves):
     for name, curve in curves.items():
         at = datetime.fromtimestamp(curve.at, TAIPEI).isoformat()
-        print(f'{name.upper()} 已回溯 {curve.closed} 筆｜回撤 {curve.drawdown:f}點｜'
-              f'連輸 {curve.losses}筆｜虛擬方向 {curve.direction:+d}｜最後紀錄 {at}', flush=True)
+        print(f'{name.upper()} 已回溯 {curve.closed} 筆｜目前回撤 {curve.drawdown:f}點｜'
+              f'歷史最大回撤 {curve.max_drawdown or "0"}點｜連輸 {curve.losses}筆｜'
+              f'虛擬方向 {curve.direction:+d}｜進場價 {curve.entry or "空手"}｜最後紀錄 {at}', flush=True)
     h2, h3 = curves['h2'], curves['h3']
     print(f'H2 條件 {"已啟動" if active_h2(h2, h3) else "待觸發"}｜'
           f'H3 條件 {"已啟動" if active_h3(h3) else "待觸發"}', flush=True)

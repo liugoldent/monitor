@@ -5,6 +5,7 @@ import json
 import os
 
 from api_key3_history import Curve, stamp
+from h2_trade_history import read_entry_prices
 from h_signal import parse_h2_dual_signal, parse_h2_signal
 from net_positions import Positions
 from runtime import LedgerError, signal
@@ -37,10 +38,14 @@ def reported_time(event):
     return stamp(event['received_at'])
 
 
-def advance(curves, targets, leg, direction, at, quote, *, observed=None):
+def advance(curves, targets, leg, direction, at, quote, *, observed=None, entry_price=None):
     current = curves[leg]
     changed = direction != current.direction
-    updated = current.signal(direction, quote(at), at) if changed else replace(current, at=at)
+    if changed:
+        price = quote(at) if current.direction or entry_price is None else entry_price
+        updated = current.signal(direction, price, at, entry_price=entry_price)
+    else:
+        updated = replace(current, at=at)
     if leg == 'h3' and current.drawdown_750_at is None and updated.drawdown_750_at is not None:
         updated = replace(updated, drawdown_750_at=max(at, observed if observed is not None else at))
     curves = dict(curves, **{leg: updated})
@@ -145,6 +150,8 @@ class RoutedHistory:
     def replay(self, through=None, *, required=(), before_at=None, live_quote=None, bar_quote=None):
         curves, targets = self.seed
         saved_quotes = self.saved_quotes()
+        entry_prices = {leg: {at.timestamp(): price for at, price in entries.items()}
+                        for leg, entries in read_entry_prices().items()}
         events = [item for leg, path in self.paths.items() for item in self.events(leg, path)]
         if not set(required).issubset(item[2][0] for item in events):
             raise LedgerError('API_KEY3 訊號歷史缺少曾處理的訊號')
@@ -174,7 +181,9 @@ class RoutedHistory:
                 price, captured = self.save_live_quote(key, at, live_quote, bar_quote)
                 observed = max(observed, captured)
                 quote = lambda _: price
-            curves, targets = advance(curves, targets, leg, direction, at, quote, observed=observed)
+            entry_price = entry_prices.get(leg, {}).get(at)
+            curves, targets = advance(curves, targets, leg, direction, at, quote,
+                                      observed=observed, entry_price=entry_price)
             if match:
                 return curves, before, targets
         if through is not None:

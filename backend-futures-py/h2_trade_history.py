@@ -13,6 +13,7 @@ from h_signal import parse_h2_receipt
 FIELDS = ("timestamp", "action", "side", "price", "pnl", "quantity")
 TAIPEI = timezone(timedelta(hours=8))
 SIDES = {-1: "bear", 1: "bull"}
+ENTRY_PRICES_PATH = Path(__file__).with_name("tv_doc") / "strategy_entry_prices.json"
 
 
 def _stamp(value):
@@ -28,6 +29,13 @@ def _price(value):
     if not price.is_finite() or price <= 0:
         raise ValueError(f"無效價格 {value!r}")
     return price
+
+
+def read_entry_prices():
+    """Read confirmed strategy entry prices, indexed by leg and signal time."""
+    data = json.loads(ENTRY_PRICES_PATH.read_text(encoding="utf-8"))
+    return {leg: {_stamp(at): _price(price) for at, price in entries.items()}
+            for leg, entries in data.items()}
 
 
 def _trade(at, action, side, price, pnl=""):

@@ -312,6 +312,7 @@ services:
       - ./backend-futures-py/h3-profit-protection-strategy/runtime/live:/app/backend-futures-py/h3-profit-protection-strategy/runtime/live:ro
       - ./backend-futures-py/h3-common:/app/backend-futures-py/h3-common:ro
       - ./backend-futures-py/h_signal.py:/app/backend-futures-py/h_signal.py:ro
+      - ./backend-futures-py/h2_trade_history.py:/app/backend-futures-py/h2_trade_history.py:ro
       - ./backend-futures-py/shioaji_tmf_target.py:/app/backend-futures-py/shioaji_tmf_target.py:ro
       - ./backend-futures-py/.env:/app/backend-futures-py/.env:ro
       - ./backend-futures-py/Sinopac.pfx:/app/backend-futures-py/Sinopac.pfx:ro

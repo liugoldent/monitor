@@ -99,6 +99,23 @@ class TradeSyncTests(unittest.TestCase):
                          [("enter", ""), ("exiting", "2680")])
         self.assertEqual(self.mirror.call_count, 1)
 
+    def test_entry_price_correction_preserves_reversal_exit_and_updates_next_pnl(self):
+        self.signal("h2", 1, 1, 30, 41639)
+        self.signal("h2", 2, -1, 31, 42112)
+        worker = self.sync()
+        worker.run_once()
+        state = json.loads(worker.state_path.read_text(encoding="utf-8"))
+        state["h2"]["entry_prices"] = {"2026-12-03 19:31:00": 42132}
+        worker.state_path.write_text(json.dumps(state), encoding="utf-8")
+        worker.run_once()
+        self.assertEqual(self.trades("h2_trade.csv")[1]["price"], "42112")
+        self.assertEqual(self.trades("h2_trade.csv")[-1]["price"], "42132")
+        entry = json.loads((self.root / "h2_entry.json").read_text(encoding="utf-8"))
+        self.assertEqual(entry, {"side": "short", "price": 42132})
+        self.signal("h2", 3, 1, 32, 42112)
+        self.sync().run_once()
+        self.assertEqual(self.trades("h2_trade.csv")[-2]["pnl"], "200")
+
     def test_uses_only_market_prices_available_at_signal_time(self):
         self.signal("h2", 1, -1, 30)
         (self.root / "webhook_data_1min.csv").write_text(

@@ -58,13 +58,13 @@ class Curve:
             raise ValueError('歷史進場順序或方向無效')
         return replace(self, direction=direction, entry=str(price), at=at)
 
-    def signal(self, direction, price, at):
+    def signal(self, direction, price, at, *, entry_price=None):
         if at < self.at:
             raise ValueError('訊號時間早於前一筆虛擬成交')
         if direction == self.direction:
             return replace(self, at=at)
         curve = self.close(price, at) if self.direction else replace(self, at=at)
-        return curve.enter(direction, price, at) if direction else curve
+        return curve.enter(direction, price if entry_price is None else entry_price, at) if direction else curve
 
 
 @contextmanager

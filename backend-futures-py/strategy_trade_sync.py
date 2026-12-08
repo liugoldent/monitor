@@ -9,7 +9,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 
-from h2_trade_history import FIELDS, SIDES, _price, _quotes, _stamp, _trade, write_trades
+from h2_trade_history import FIELDS, SIDES, _price, _quotes, _stamp, _trade, read_entry_prices, write_trades
 
 
 def read_signals(path):
@@ -105,9 +105,10 @@ def find_anchor(rows, signals):
     return {"timestamp": last["timestamp"], "signal": min(matches)[1] if matches else None}
 
 
-def rebuild(rows, signals, anchor, prices, market_path, fills=()):
+def rebuild(rows, signals, anchor, prices, market_path, fills=(), *, confirmed_entries=None):
     boundary = _stamp(anchor["timestamp"]) if anchor["timestamp"] else None
     first = anchor["signal"]
+    entry_prices = {_stamp(at): _price(price) for at, price in anchor.get("entry_prices", {}).items()}
     first_order = next(((at, key) for at, key, _ in signals if key == first), None)
     if first is not None and first_order is None:
         raise ValueError(f"訊號紀錄缺少同步起點 {first}")
@@ -137,11 +138,16 @@ def rebuild(rows, signals, anchor, prices, market_path, fills=()):
         price = price_record[1] if price_record and price_record[0] == at.timestamp() else None
         if price is None:
             price = fill_price(fills, key, at, target, direction)
-        action = "enter" if direction else "exiting"
-        transitions.append((recorded, at, key, direction, price or existing.get((recorded, action))))
+        entry_price = None
+        if direction:
+            entry_price = (confirmed_entries or {}).get(at) or entry_prices.get(recorded)
+        action = "exiting" if not direction or entry_price else "enter"
+        price = price or existing.get((recorded, action))
+        transitions.append((recorded, at, key, direction, price, entry_price, bool(target)))
         target = direction
 
-    missing_times = [at for _, at, _, _, price in transitions if price is None]
+    missing_times = [at for _, at, _, _, price, entry_price, closes in transitions
+                     if price is None and (closes or entry_price is None)]
     bars = []
     if missing_times:
         try:
@@ -149,21 +155,22 @@ def rebuild(rows, signals, anchor, prices, market_path, fills=()):
         except (OSError, UnicodeError, csv.Error):
             pass  # Publish unpriced transitions and retry the price lookup next cycle.
     pending = []
-    for recorded, at, key, target, price in transitions:
-        if price is None:
+    for recorded, at, key, target, price, entry_price, closes in transitions:
+        if price is None and (closes or entry_price is None):
             price = next((close for received, bar, close in bars
                           if received <= at and (at - bar).total_seconds() <= 120), None)
-        if price is None:
-            pending.append(key)
+            if price is None:
+                pending.append(key)
         price_text = format(price, "f") if price is not None else ""
         if side:
             pnl = (price - entry) * (10 if side == "bull" else -10) if price is not None and entry is not None else None
             row = _trade(recorded, "exiting", side, price or 0, format(pnl, "f") if pnl is not None else "")
             prefix.append({**row, "price": price_text})
         if target:
-            row = _trade(recorded, "enter", target, price or 0)
-            prefix.append({**row, "price": price_text})
-        side, entry = target, price
+            entry_price = entry_price or price
+            row = _trade(recorded, "enter", target, entry_price or 0)
+            prefix.append({**row, "price": format(entry_price, "f") if entry_price is not None else ""})
+        side, entry = target, entry_price
     return prefix, pending, managed_start
 
 
@@ -178,7 +185,7 @@ class StrategyTradeSync:
         self.mirrored = {}
         self.status = {}
 
-    def sync_leg(self, leg, source, anchors, prices, fills):
+    def sync_leg(self, leg, source, anchors, prices, fills, confirmed_entries):
         path = self.data_dir / source
         rows = []
         raw_lines = []
@@ -199,7 +206,8 @@ class StrategyTradeSync:
             write_json(self.state_path, saved)
             anchors.update(saved)
         updated, pending, managed_start = rebuild(rows, signals, anchors[leg], prices,
-                                                  self.data_dir / "webhook_data_1min.csv", fills)
+                                                  self.data_dir / "webhook_data_1min.csv", fills,
+                                                  confirmed_entries=confirmed_entries)
         # CSV quantities are read as strings. Keep the comparison stable across runs.
         updated = [{**row, "quantity": str(row["quantity"])} for row in updated]
         identity = ("timestamp", "action", "side")
@@ -233,6 +241,7 @@ class StrategyTradeSync:
 
     def run_once(self):
         anchors = json.loads(self.state_path.read_text(encoding="utf-8")) if self.state_path.exists() else {}
+        confirmed_entries = read_entry_prices()
         try:
             prices = read_prices(self.ledger_path)
         except (OSError, sqlite3.Error, ValueError) as exc:
@@ -248,6 +257,6 @@ class StrategyTradeSync:
                 print(f"【策略紀錄】{path.name} 成交暫不可讀，改用其他價格來源：{exc}", flush=True)
         for leg, source in (("h2", "h2_trade.csv"), ("h3", "h_trade.csv")):
             try:
-                self.sync_leg(leg, source, anchors, prices, fills)
+                self.sync_leg(leg, source, anchors, prices, fills, confirmed_entries.get(leg, {}))
             except Exception as exc:
                 print(f"【策略紀錄】{leg.upper()} 同步失敗，稍後重試：{type(exc).__name__}: {exc}", flush=True)

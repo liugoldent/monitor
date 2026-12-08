@@ -114,6 +114,17 @@ class ConditionalTests(unittest.TestCase):
         self.assertIn('已回到前高，跟單條件解除，目標歸零', self.messages[-1])
         self.assertIn('淨部位 0 口，本次買進 1 口', self.messages[-1])
 
+    def test_corrected_reversal_entry_drives_next_closed_trade_and_max_drawdown(self):
+        engine = self.engine()
+        first = START + timedelta(seconds=1)
+        with patch('api_key3_replay.read_entry_prices', return_value={'h3': {first: Decimal('18800')}}):
+            self.emit(engine, 'h3', -1, 1, 19000)
+            curve = engine.curves()['h3']
+            self.assertEqual((curve.equity, curve.entry, curve.max_drawdown), ('-1000', '18800', '1000'))
+            self.emit(engine, 'h3', 1, 2, 19100)
+            curve = engine.curves()['h3']
+            self.assertEqual((curve.equity, curve.entry, curve.max_drawdown), ('-1300', '19100', '1300'))
+
     def test_signal_updates_curves_saved_before_mdd_was_recorded(self):
         engine = self.engine()
         with self.store.db:
