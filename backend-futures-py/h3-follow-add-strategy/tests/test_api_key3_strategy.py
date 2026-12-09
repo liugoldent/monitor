@@ -20,6 +20,7 @@ from api_key3_peer_fills import confirmed_fill
 from api_key3_replay import RoutedHistory, SnapshotUnavailable, replay_trades
 from api_key3_strategy import ConditionalPortfolio
 from api_key3_yahoo import yahoo_quote
+from h2_trade_history import TradeCorrection
 from h_core import Store, TradingError
 from net_positions import Positions, save_positions
 from reconcile import reconcile_filled_order
@@ -124,6 +125,25 @@ class ConditionalTests(unittest.TestCase):
             self.emit(engine, 'h3', 1, 2, 19100)
             curve = engine.curves()['h3']
             self.assertEqual((curve.equity, curve.entry, curve.max_drawdown), ('-1300', '19100', '1300'))
+
+    def test_startup_refresh_repairs_virtual_history_without_replaying_orders(self):
+        engine = self.engine()
+        self.emit(engine, 'h3', -1, 1, 19000)
+        at = START + timedelta(seconds=1)
+        with patch('api_key3_replay.read_trade_corrections', return_value={
+            ('h3-dual:1', at, 'bear'): TradeCorrection(
+                at + timedelta(seconds=1), Decimal('19100'), Decimal('19100')),
+        }):
+            corrected, _ = engine.history.replay()
+        engine.broker.guard['pending'] = True
+        engine.refresh_virtual_history(corrected)
+        self.assertEqual(engine.curves()['h3'].entry, '19000')
+        engine.broker.guard.clear()
+        engine.refresh_virtual_history(corrected)
+        self.assertEqual(engine.curves(), corrected)
+        self.assertEqual(engine.curves()['h3'].entry, '19100')
+        self.assertEqual(engine.broker.orders, [(-1, -1)])
+        self.assertEqual(engine.strategy_positions(), Positions(h3=-1))
 
     def test_signal_updates_curves_saved_before_mdd_was_recorded(self):
         engine = self.engine()

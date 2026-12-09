@@ -5,7 +5,7 @@ import json
 import os
 
 from api_key3_history import Curve, stamp
-from h2_trade_history import read_entry_prices
+from h2_trade_history import SIDES, TAIPEI, read_entry_prices, read_trade_corrections
 from h_signal import parse_h2_dual_signal, parse_h2_signal
 from net_positions import Positions
 from runtime import LedgerError, signal
@@ -152,6 +152,7 @@ class RoutedHistory:
         saved_quotes = self.saved_quotes()
         entry_prices = {leg: {at.timestamp(): price for at, price in entries.items()}
                         for leg, entries in read_entry_prices().items()}
+        corrections = read_trade_corrections()
         events = [item for leg, path in self.paths.items() for item in self.events(leg, path)]
         if not set(required).issubset(item[2][0] for item in events):
             raise LedgerError('API_KEY3 訊號歷史缺少曾處理的訊號')
@@ -170,7 +171,14 @@ class RoutedHistory:
                 continue
             before = targets
             quote = self.market.at
-            if key in saved_quotes:
+            correction = corrections.get((key, datetime.fromtimestamp(at, TAIPEI), SIDES.get(direction)))
+            trade_at = at
+            entry_price = entry_prices.get(leg, {}).get(at)
+            if correction:
+                trade_at = correction.at.timestamp()
+                entry_price = correction.entry_price
+                quote = lambda _: correction.exit_price
+            elif key in saved_quotes:
                 saved_at, price, captured = saved_quotes[key]
                 if saved_at != at:
                     raise LedgerError('API_KEY3 已存行情與訊號時間不符')
@@ -181,8 +189,7 @@ class RoutedHistory:
                 price, captured = self.save_live_quote(key, at, live_quote, bar_quote)
                 observed = max(observed, captured)
                 quote = lambda _: price
-            entry_price = entry_prices.get(leg, {}).get(at)
-            curves, targets = advance(curves, targets, leg, direction, at, quote,
+            curves, targets = advance(curves, targets, leg, direction, trade_at, quote,
                                       observed=observed, entry_price=entry_price)
             if match:
                 return curves, before, targets

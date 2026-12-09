@@ -95,6 +95,15 @@ class ConditionalPortfolio(PortfolioEngine):
         except (KeyError, TypeError, ValueError, IndexError) as exc:
             raise LedgerError('API_KEY3 虛擬單口帳本無效') from exc
 
+    def refresh_virtual_history(self, curves):
+        """Persist the startup replay without changing confirmed orders or holdings."""
+        with self.store.db:
+            self.store.db.execute('BEGIN IMMEDIATE')
+            if self.store.pending() or self.broker.guard.get('pending') or self.curves() == curves:
+                return
+            payload = json.dumps({leg: asdict(curve) for leg, curve in curves.items()})
+            self.store.db.execute('UPDATE api_key3_curves SET payload=? WHERE id=1', (payload,))
+
     def project_history(self, stored, before, key):
         # Keep a consistent pre-order snapshot for the existing recovery protocol.
         with self.store.db:

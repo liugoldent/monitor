@@ -2,6 +2,7 @@
 
 import csv
 from datetime import datetime, timedelta, timezone
+from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
 import json
 from pathlib import Path
@@ -35,7 +36,22 @@ def read_entry_prices():
     """Read confirmed strategy entry prices, indexed by leg and signal time."""
     data = json.loads(ENTRY_PRICES_PATH.read_text(encoding="utf-8"))
     return {leg: {_stamp(at): _price(price) for at, price in entries.items()}
-            for leg, entries in data.items()}
+            for leg, entries in data.items() if leg != "trade_corrections"}
+
+
+@dataclass(frozen=True)
+class TradeCorrection:
+    at: datetime
+    entry_price: Decimal
+    exit_price: Decimal
+
+
+def read_trade_corrections():
+    """Keep strategy trade time and prices separate from the immutable signal receipt."""
+    data = json.loads(ENTRY_PRICES_PATH.read_text(encoding="utf-8"))
+    return {(key, _stamp(row["signal_at"]), row["side"]): TradeCorrection(
+        _stamp(row["trade_at"]), _price(row["entry_price"]), _price(row["exit_price"]))
+        for key, row in data.get("trade_corrections", {}).items()}
 
 
 def _trade(at, action, side, price, pnl=""):

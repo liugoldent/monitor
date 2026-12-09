@@ -7,9 +7,9 @@ from datetime import timedelta
 from decimal import Decimal
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
-from h2_trade_history import _stamp, _trade, write_trades
+from h2_trade_history import TradeCorrection, _stamp, _trade, write_trades
 from strategy_trade_sync import StrategyTradeSync
 
 
@@ -21,6 +21,7 @@ class TradeSyncTests(unittest.TestCase):
         self.ledger = self.root / "quotes.sqlite"
         self.fallback_ledger = self.root / "api_key.sqlite"
         self.mirror = Mock()
+        self.remove_replaced = Mock()
         for leg in ("h2", "h3"):
             (self.root / f"{leg}_signal_events.jsonl").touch()
         with closing(sqlite3.connect(self.ledger)) as db, db:
@@ -31,7 +32,7 @@ class TradeSyncTests(unittest.TestCase):
 
     def sync(self):
         return StrategyTradeSync(self.root, self.root, self.ledger, self.mirror,
-                                 fallback_ledger=self.fallback_ledger)
+                                 fallback_ledger=self.fallback_ledger, remove_replaced=self.remove_replaced)
 
     def signal(self, leg, number, direction, minute, price=None):
         at = _stamp(f"2026-12-03 19:{minute}:00")
@@ -115,6 +116,33 @@ class TradeSyncTests(unittest.TestCase):
         self.signal("h2", 3, 1, 32, 42112)
         self.sync().run_once()
         self.assertEqual(self.trades("h2_trade.csv")[-2]["pnl"], "200")
+
+    def test_trade_time_correction_replaces_existing_rows_and_survives_restart(self):
+        self.signal("h2", 1, 1, 30, 38956)
+        key, at = self.signal("h2", 2, -1, 31, 38838)
+        self.sync().run_once()
+        corrected = at - timedelta(seconds=2)
+        corrections = {(key, at, "bear"): TradeCorrection(corrected, Decimal(38844), Decimal(38838))}
+        journal = self.root / "h2_signal_events.jsonl"
+        original = journal.read_bytes()
+        with patch("strategy_trade_sync.read_trade_corrections", return_value=corrections):
+            worker = self.sync()
+            self.remove_replaced.side_effect = [OSError("offline"), None, None]
+            worker.run_once()
+            worker.run_once()
+            worker.run_once()
+            self.assertEqual(self.remove_replaced.call_count, 2)
+            self.sync().run_once()
+        rows = self.trades("h2_trade.csv")
+        self.assertEqual(len(rows), 3)
+        self.assertEqual([(row["timestamp"], row["price"], row["pnl"]) for row in rows[-2:]],
+                         [("2026-12-03 19:30:58", "38838", "-1180"), ("2026-12-03 19:30:58", "38844", "")])
+        self.assertEqual(journal.read_bytes(), original)
+        self.assertEqual(self.remove_replaced.call_count, 3)
+        self.remove_replaced.assert_called_with("h2_trade.csv", [
+            {"timestamp": "2026-12-03 19:31:00", "action": "enter", "side": "bear"},
+            {"timestamp": "2026-12-03 19:31:00", "action": "exiting", "side": "bull"},
+        ])
 
     def test_uses_only_market_prices_available_at_signal_time(self):
         self.signal("h2", 1, -1, 30)

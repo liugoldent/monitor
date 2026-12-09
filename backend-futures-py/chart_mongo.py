@@ -147,6 +147,14 @@ def mirror_batch(source: str, rows: list[dict]) -> None:
     _collection(source).bulk_write(operations, ordered=False)
 
 
+def remove_trade_rows(source: str, rows: list[dict]) -> None:
+    """Remove the old identities of trades whose corrected rows are already mirrored."""
+    if source not in {"h_trade.csv", "h2_trade.csv"}:
+        raise ValueError(f"Invalid trade source {source}")
+    if rows:
+        _collection(source).delete_many({"_id": {"$in": [document_id(source, row) for row in rows]}})
+
+
 def mirror_csv_file(source: str, path: Path, expected_fields: tuple[str, ...], batch_size: int = 500) -> int:
     """Reconcile an atomically rewritten CSV, including after earlier MongoDB failures."""
     if not path.exists():

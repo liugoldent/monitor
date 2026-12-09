@@ -13,7 +13,7 @@ class DefaultAccountTests(unittest.TestCase):
         api = Mock()
         api.futopt_account = (SimpleNamespace(account_id=actual) if actual else None)
         sdk = SimpleNamespace(Shioaji=Mock(return_value=api))
-        with patch.object(account, '_api', None), patch.object(
+        with patch.object(account, '_api', None), patch.object(account, 'BROKER_SIMULATION', True), patch.object(
             account, 'credentials', return_value=('key', 'secret', 'person', expected, Path('test.pfx'))
         ), patch.dict(sys.modules, {'shioaji': sdk}):
             result = account.initialize()

@@ -308,6 +308,7 @@ def run_session(store, notify, config, history, started_at, journals, poll):
         broker.rollover = AutomaticRollover(engine, RUNTIME)
         actual = None if rollover_pending else broker.startup_position()
         if not rollover_pending:
+            engine.refresh_virtual_history(curves)
             broker.subscribe_signal_quotes()
         show_history(curves)
         print(f'歷史重算目標｜H2 {targets.h2:+d}口｜H3 {targets.h3:+d}口｜合計 {targets.net:+d}口', flush=True)

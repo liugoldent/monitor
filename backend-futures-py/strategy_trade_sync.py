@@ -9,7 +9,9 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 
-from h2_trade_history import FIELDS, SIDES, _price, _quotes, _stamp, _trade, read_entry_prices, write_trades
+from h2_trade_history import (
+    FIELDS, SIDES, _price, _quotes, _stamp, _trade, read_entry_prices, read_trade_corrections, write_trades,
+)
 
 
 def read_signals(path):
@@ -105,7 +107,7 @@ def find_anchor(rows, signals):
     return {"timestamp": last["timestamp"], "signal": min(matches)[1] if matches else None}
 
 
-def rebuild(rows, signals, anchor, prices, market_path, fills=(), *, confirmed_entries=None):
+def rebuild(rows, signals, anchor, prices, market_path, fills=(), *, confirmed_entries=None, corrections=None):
     boundary = _stamp(anchor["timestamp"]) if anchor["timestamp"] else None
     first = anchor["signal"]
     entry_prices = {_stamp(at): _price(price) for at, price in anchor.get("entry_prices", {}).items()}
@@ -131,7 +133,8 @@ def rebuild(rows, signals, anchor, prices, market_path, fills=(), *, confirmed_e
             continue
         if direction == target:
             continue
-        recorded = boundary if key == first else at
+        correction = (corrections or {}).get((key, at, direction))
+        recorded = correction.at if correction else boundary if key == first else at
         if transitions:
             recorded = max(recorded, transitions[-1][0] + timedelta(microseconds=1))
         price_record = prices.get(key)
@@ -143,6 +146,8 @@ def rebuild(rows, signals, anchor, prices, market_path, fills=(), *, confirmed_e
             entry_price = (confirmed_entries or {}).get(at) or entry_prices.get(recorded)
         action = "exiting" if not direction or entry_price else "enter"
         price = price or existing.get((recorded, action))
+        if correction:
+            price, entry_price = correction.exit_price, correction.entry_price
         transitions.append((recorded, at, key, direction, price, entry_price, bool(target)))
         target = direction
 
@@ -175,17 +180,19 @@ def rebuild(rows, signals, anchor, prices, market_path, fills=(), *, confirmed_e
 
 
 class StrategyTradeSync:
-    def __init__(self, data_dir, journal_dir, ledger_path, mirror, *, fallback_ledger=None):
+    def __init__(self, data_dir, journal_dir, ledger_path, mirror, *, fallback_ledger=None, remove_replaced=None):
         self.data_dir = data_dir
         self.journal_dir = journal_dir
         self.ledger_path = ledger_path
         self.fallback_ledger = fallback_ledger
         self.mirror = mirror
+        self.remove_replaced = remove_replaced
         self.state_path = journal_dir / "strategy_trade_sync.json"
         self.mirrored = {}
+        self.removed = {}
         self.status = {}
 
-    def sync_leg(self, leg, source, anchors, prices, fills, confirmed_entries):
+    def sync_leg(self, leg, source, anchors, prices, fills, confirmed_entries, corrections):
         path = self.data_dir / source
         rows = []
         raw_lines = []
@@ -207,13 +214,17 @@ class StrategyTradeSync:
             anchors.update(saved)
         updated, pending, managed_start = rebuild(rows, signals, anchors[leg], prices,
                                                   self.data_dir / "webhook_data_1min.csv", fills,
-                                                  confirmed_entries=confirmed_entries)
+                                                  confirmed_entries=confirmed_entries, corrections=corrections)
         # CSV quantities are read as strings. Keep the comparison stable across runs.
         updated = [{**row, "quantity": str(row["quantity"])} for row in updated]
         identity = ("timestamp", "action", "side")
         before_keys = {tuple(row[field] for field in identity) for row in rows}
         by_key = {tuple(row[field] for field in identity): row for row in updated}
-        if not before_keys <= by_key.keys():
+        corrected_times = {(at.replace(tzinfo=None).isoformat(sep=" ")):
+                           corrections[key, at, side].at.replace(tzinfo=None).isoformat(sep=" ")
+                           for at, key, side in signals if (key, at, side) in corrections}
+        if any((corrected_times.get(at, at), action, side) not in by_key
+               for at, action, side in before_keys - by_key.keys()):
             raise ValueError(f"{source} 已有進出場無法與訊號對應")
         if rows != updated:
             prefix_end = row_ends[managed_start - 1] if managed_start else 0
@@ -238,10 +249,19 @@ class StrategyTradeSync:
         for index in range(0, len(changed), 500):
             self.mirror(source, changed[index:index + 500])
         self.mirrored[leg] = managed
+        if self.remove_replaced:
+            stale = {(old_at, action, side) for old_at, new_at in corrected_times.items()
+                     for at, action, side in managed if at == new_at
+                     and (old_at, action, side) not in by_key}
+            outstanding = stale - self.removed.get(leg, set())
+            if outstanding:
+                self.remove_replaced(source, [dict(zip(identity, key)) for key in sorted(outstanding)])
+            self.removed[leg] = stale
 
     def run_once(self):
         anchors = json.loads(self.state_path.read_text(encoding="utf-8")) if self.state_path.exists() else {}
         confirmed_entries = read_entry_prices()
+        corrections = read_trade_corrections()
         try:
             prices = read_prices(self.ledger_path)
         except (OSError, sqlite3.Error, ValueError) as exc:
@@ -257,6 +277,6 @@ class StrategyTradeSync:
                 print(f"【策略紀錄】{path.name} 成交暫不可讀，改用其他價格來源：{exc}", flush=True)
         for leg, source in (("h2", "h2_trade.csv"), ("h3", "h_trade.csv")):
             try:
-                self.sync_leg(leg, source, anchors, prices, fills, confirmed_entries.get(leg, {}))
+                self.sync_leg(leg, source, anchors, prices, fills, confirmed_entries.get(leg, {}), corrections)
             except Exception as exc:
                 print(f"【策略紀錄】{leg.upper()} 同步失敗，稍後重試：{type(exc).__name__}: {exc}", flush=True)

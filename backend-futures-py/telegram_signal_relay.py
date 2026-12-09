@@ -21,7 +21,7 @@ from telethon import TelegramClient, events
 
 from h_signal import h2_direction, is_h_signal, parse_h_direction, parse_h_event_direction
 from h_signal import normalize_h_record_message as _normalize_h_record_message
-from chart_mongo import mirror_batch, mirror_row
+from chart_mongo import mirror_batch, mirror_row, remove_trade_rows
 from strategy_trade_sync import StrategyTradeSync
 
 
@@ -663,27 +663,23 @@ def build_h3_strategy_notice(direction: int, *, new_transition: bool = True) -> 
 
 def send_startup_notifications() -> None:
     started_at = _now_text()
-    for route, webhook_url in WEBHOOKS.items():
-        content = (
-            "✅【服務啟動｜Telegram H/EF Relay】\n"
-            f"時間：{started_at}\n"
-            f"接收路由：{route.upper()}\n"
-            "模式：接收、記錄並轉送，不下單；Relay啟動不代表API_KEY交易策略已啟動。"
-        )
-        delivered, detail = send_discord_notice(webhook_url, content)
-        append_event(
-            {
-                "received_at": _now_text(),
-                "event": "startup_notification",
-                "route": route,
-                "delivered": delivered,
-                "detail": detail,
-            }
-        )
-        print(
-            f"Discord {route.upper()} 啟動通知"
-            f"{'成功' if delivered else '失敗'} ({detail})"
-        )
+    content = (
+        "✅【服務啟動｜Telegram H/EF Relay】\n"
+        f"時間：{started_at}\n"
+        "接收路由：EF\n"
+        "模式：接收、記錄並轉送，不下單；Relay啟動不代表API_KEY交易策略已啟動。"
+    )
+    delivered, detail = send_discord_notice(WEBHOOKS["ef"], content)
+    append_event(
+        {
+            "received_at": _now_text(),
+            "event": "startup_notification",
+            "route": "ef",
+            "delivered": delivered,
+            "detail": detail,
+        }
+    )
+    print(f"Discord EF 啟動通知{'成功' if delivered else '失敗'} ({detail})")
 
 
 load_env_file()
@@ -723,7 +719,7 @@ client = TelegramClient(str(SESSION_PATH), API_ID, API_HASH)
 
 async def monitor_trade_history() -> None:
     sync = StrategyTradeSync(TV_DOC_DIR, RECORDS_DIR, API_KEY3_LEDGER_PATH, mirror_batch,
-                             fallback_ledger=API_KEY_LEDGER_PATH)
+                             fallback_ledger=API_KEY_LEDGER_PATH, remove_replaced=remove_trade_rows)
     while True:
         try:
             await asyncio.to_thread(sync.run_once)
