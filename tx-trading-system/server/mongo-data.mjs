@@ -5,7 +5,7 @@ import { MongoClient } from 'mongodb';
 import { joinRows, normalizeRecords } from './data.mjs';
 import { summarizeStrategyRows } from './strategies.mjs';
 import { latestTradePosition, tradeChartEvent } from './chart-signals.mjs';
-import { availableCandleEntry, latestOpenEvent, priceNumber } from './position-points.mjs';
+import { availableCandleEntry, latestOpenEvent } from './position-points.mjs';
 import { hStrategyCutoffs, publicTradeFilter } from './public-delay.mjs';
 
 let client;
@@ -29,16 +29,12 @@ async function db() {
 
 async function loadLatestHPositions(databaseHandle, { delayedUntil, h3Until }) {
   const latestTrade = (name, cutoff) => databaseHandle.collection(name).find(publicTradeFilter(cutoff), {
-    projection: { _id: 0, timestamp: 1, action: 1, side: 1, price: 1 },
+    projection: { _id: 0, timestamp: 1, action: 1, side: 1 },
   }).sort({ timestamp: -1, action: 1 }).limit(1).toArray();
   const [latestH2, latestH3] = await Promise.all([
     latestTrade('h2_trades', delayedUntil), latestTrade('h_trades', h3Until),
   ]);
-  const position = row => {
-    const result = latestTradePosition(row);
-    return { ...result, entryPrice: result.position ? priceNumber(row?.price) : null };
-  };
-  return { h2: position(latestH2[0]), h3: position(latestH3[0]) };
+  return { h2: latestTradePosition(latestH2[0]), h3: latestTradePosition(latestH3[0]) };
 }
 
 async function availableDates(candles) {

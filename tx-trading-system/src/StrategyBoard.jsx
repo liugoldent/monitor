@@ -67,11 +67,6 @@ export default function StrategyBoard() {
   function close() { dialog.current?.close(); setSelected(null); }
   const summary = data?.summary;
   const hPositions = data?.hPositions;
-  const hCounts = { long: 0, short: 0, flat: 0, unknown: 0 };
-  for (const code of ['h2', 'h3']) {
-    const position = hPositions?.[code]?.position;
-    hCounts[position === 1 ? 'long' : position === -1 ? 'short' : position === 0 ? 'flat' : 'unknown']++;
-  }
   const cards = data?.strategies?.filter(s => filter === 'all' || s.direction === filter) ?? [];
   const pages = Math.max(1, Math.ceil((strategy?.events.length || 0) / 25));
   const currentPage = Math.min(page, pages - 1);
@@ -86,13 +81,18 @@ export default function StrategyBoard() {
       <div className="portfolio-distribution"><div className="distribution-labels"><span><i className="long-dot"/>做多 <b>{summary?.long ?? '—'}</b></span><span><i className="short-dot"/>做空 <b>{summary?.short ?? '—'}</b></span><span><i className="flat-dot"/>空手 <b>{summary?.flat ?? '—'}</b></span></div><div className="distribution-bar" aria-hidden="true">{['long', 'short', 'flat'].map(key => <span key={key} className={`bar-${key}`} style={{ flex: summary?.[key] || 0 }}/>)}</div><p>{summary ? `${summary.total} 個策略 · ${number(summary.events)} 筆歷史事件` : '正在整理策略紀錄…'}</p></div>
     </section>
     <section className="h-system" aria-label="H 系列策略狀態">
-      <div className="h-system-heading"><div><h2>H 系列</h2><p>{data?.immediately ? 'H2 延遲 30 分鐘 · H3 VIP 即時' : 'H2／H3 延遲 30 分鐘'}</p></div><div className="h-system-counts">多 {hPositions ? hCounts.long : '—'} · 空 {hPositions ? hCounts.short : '—'} · 空手 {hPositions ? hCounts.flat : '—'}{hCounts.unknown > 0 && hPositions ? ` · 無紀錄 ${hCounts.unknown}` : ''}</div></div>
+      <div className="h-system-heading">
+        <h2>H 系列</h2>
+        <p>{data?.immediately ? 'H2 延遲 30 分鐘 · H3 VIP 即時' : 'H2／H3 延遲 30 分鐘'}</p>
+      </div>
       <div className="h-system-grid">{['h2', 'h3'].map(code => {
-        const record = hPositions?.[code];
-        const position = record?.position;
+        const position = hPositions?.[code]?.position;
         const direction = position === 1 ? 'long' : position === -1 ? 'short' : 'flat';
-        const label = position === 1 ? '多單' : position === -1 ? '空單' : position === 0 ? '空手' : '無紀錄';
-        return <article key={code} className="h-system-card"><div className="h-system-card-top"><strong>{code}</strong><span className={`position-pill position-${direction}`}><DirectionIcon direction={direction} size={13}/>{label}</span></div><div className={`h-system-direction position-${direction}`}><DirectionIcon direction={direction} size={27}/><strong>{label}</strong></div><PriceDetails source="紀錄價" entryPrice={record?.entryPrice}/><p>最後交易 · {record?.time ?? '尚無紀錄'}<Age time={record?.time} now={now}/></p></article>;
+        const label = position == null ? '無紀錄' : state[direction];
+        return <article key={code} className="h-system-card">
+          <h3>{code.toUpperCase()}</h3>
+          <div className={`h-system-direction position-${direction}`}><DirectionIcon direction={direction} size={24}/><strong>{label}</strong></div>
+        </article>;
       })}</div>
     </section>
     <div className="strategy-list-toolbar"><h2>財神／智能策略 <span>{summary?.total ?? '—'}</span></h2><div className="strategy-filters" aria-label="財神與智能策略方向篩選">{[['all', '全部'], ['long', '做多'], ['short', '做空'], ['flat', '空手']].map(([value, label]) => <button key={value} aria-pressed={filter === value} className={filter === value ? 'selected' : ''} onClick={() => setFilter(value)}>{label}</button>)}</div></div>
@@ -103,7 +103,7 @@ export default function StrategyBoard() {
       </button>)}
     </div>
     {!cards.length && <div className="strategy-empty">{loading && !data ? '正在讀取策略訊號…' : error && !data ? '尚未取得策略資料，請重新讀取。' : '目前沒有符合條件的策略。'}</div>}
-    <p className="strategy-footnote">H2／H3 的方向與進場價取自策略交易紀錄。財神／智能的「K 線估算價」使用訊號收到前 120 秒內已取得的小台指 K 線收盤價。策略每 30 秒更新。{data?.invalid > 0 && ` 已略過 ${data.invalid} 筆不完整紀錄。`}</p>
+    <p className="strategy-footnote">H2／H3 的方向取自策略交易紀錄。財神／智能的「K 線估算價」使用訊號收到前 120 秒內已取得的小台指 K 線收盤價。策略每 30 秒更新。{data?.invalid > 0 && ` 已略過 ${data.invalid} 筆不完整紀錄。`}</p>
     <dialog ref={dialog} className="strategy-dialog" aria-labelledby="strategy-dialog-title" onClose={() => setSelected(null)} onClick={e => { if (e.target === dialog.current) { const box = dialog.current.getBoundingClientRect(); if (e.clientX < box.left || e.clientX > box.right || e.clientY < box.top || e.clientY > box.bottom) close(); } }}>
       {strategy && <><div className="strategy-dialog-header"><div><span className="strategy-code">{strategy.code}</span><h2 id="strategy-dialog-title">{strategy.name}</h2><p>歷史進出場紀錄 · 最新寫入在前 · 台北時間</p></div><button autoFocus className="icon-button" aria-label="關閉歷史紀錄" onClick={close}><X size={20}/></button></div><div className="strategy-dialog-status"><span className={`position-pill position-${strategy.direction}`}><DirectionIcon direction={strategy.direction} size={14}/>目前{positionText(strategy.position)}</span><span>進場參考價 {strategy.entry?.price != null ? number(strategy.entry.price) : '—'}</span><span>{number(strategy.events.length)} 筆事件</span></div><div className="strategy-history-scroll"><table className="strategy-history"><thead><tr><th>訊號時間</th><th>動作</th><th>倉位變化</th><th>原始訊號</th></tr></thead><tbody>{strategy.events.slice(currentPage * 25, (currentPage + 1) * 25).map(event => <tr key={event.id}><td>{event.time || <span className="unrecorded-time">時間未記錄</span>}</td><td><span className={`event-action position-${event.direction}`}>{actionName[event.action]}</span></td><td><span className="position-transition"><span>{positionText(event.previousPosition)}</span><ArrowRight size={13}/><strong>{positionText(event.position)}</strong></span></td><td><details><summary>查看訊號</summary><p>{event.signal || '未提供原始訊號'}</p>{event.receivedAt && <small>接收：{event.receivedAt}</small>}</details></td></tr>)}</tbody></table></div><div className="pagination"><span>每頁 25 筆</span><div><button aria-label="上一頁紀錄" disabled={currentPage === 0} onClick={() => setPage(currentPage - 1)}><ChevronLeft size={16}/></button><span>{currentPage + 1} / {pages}</span><button aria-label="下一頁紀錄" disabled={currentPage + 1 >= pages} onClick={() => setPage(currentPage + 1)}><ChevronRight size={16}/></button></div></div><p className="strategy-dialog-note">保留原始事件順序，早期缺少時間的紀錄不推測時間。目前狀態以最後一筆訊號為準。</p></>}
     </dialog>

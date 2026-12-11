@@ -61,7 +61,7 @@ test('only immediately=true selects the live response and bypasses shared cachin
   assert.match(publicResponse.headers['Cache-Control'], /^public,/);
 });
 
-test('only H3 uses latest trades in VIP mode and strategy responses omit floating points', async t => {
+test('only H3 uses latest trades in VIP mode and H-series responses omit entry prices', async t => {
   const env = process.env;
   t.mock.method(Date, 'now', () => Date.parse('2026-11-29T04:00:00Z'));
   process.env = { ...env, MONGO_URI: 'mongodb://localhost' };
@@ -89,21 +89,21 @@ test('only H3 uses latest trades in VIP mode and strategy responses omit floatin
   const vipChart = response();
   await chartSignals({ method: 'GET', url: '/api/chart-signals?date=2026-11-29&immediately=true' }, vipChart);
   assert.equal(vipChart.statusCode, 200);
-  assert.equal(vipChart.body.positions.h2.time, older.timestamp);
-  assert.equal(vipChart.body.positions.h3.time, newer.timestamp);
+  const olderPosition = { position: 1, time: older.timestamp };
+  const newerPosition = { position: -1, time: newer.timestamp };
+  assert.deepEqual(vipChart.body.positions, { h2: olderPosition, h3: newerPosition });
   assert.ok(vipChart.body.signals.some(signal => signal.strategy === 'h3' && signal.time === newer.timestamp));
   assert.ok(vipChart.body.signals.every(signal => signal.strategy !== 'h2' || signal.time === older.timestamp));
 
   const vipBoard = response();
   await strategies({ method: 'GET', url: '/api/strategies?immediately=true' }, vipBoard);
   assert.equal(vipBoard.statusCode, 200);
-  assert.equal(vipBoard.body.hPositions.h2.entryPrice, older.price);
-  assert.equal(vipBoard.body.hPositions.h3.entryPrice, newer.price);
+  assert.deepEqual(vipBoard.body.hPositions, { h2: olderPosition, h3: newerPosition });
   assert.doesNotMatch(JSON.stringify(vipBoard.body), /"floatingPoints"/);
 
   const publicBoard = response();
   await strategies({ method: 'GET', url: '/api/strategies' }, publicBoard);
   assert.equal(publicBoard.statusCode, 200);
-  assert.equal(publicBoard.body.hPositions.h3.time, older.timestamp);
+  assert.deepEqual(publicBoard.body.hPositions, { h2: olderPosition, h3: olderPosition });
   assert.doesNotMatch(JSON.stringify(publicBoard.body), /"floatingPoints"/);
 });
