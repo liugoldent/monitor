@@ -1,12 +1,14 @@
 import { loadMongoStrategies } from '../server/mongo-data.mjs';
-import { allowGet } from '../server/api-request.mjs';
-import { cachedStrategyData } from '../server/strategy-cache.mjs';
+import { allowGet, allowsImmediateStrategies, setStrategyCacheControl } from '../server/api-request.mjs';
+import { cachedHStrategyData } from '../server/strategy-cache.mjs';
 
 export default async function handler(req, res) {
   if (!allowGet(req, res)) return;
   try {
-    const result = await cachedStrategyData('strategies', loadMongoStrategies);
-    res.setHeader('Cache-Control', 'public, max-age=15, s-maxage=30, stale-while-revalidate=30');
+    const url = new URL(req.url, 'https://localhost');
+    const immediately = allowsImmediateStrategies(req, url);
+    const result = await cachedHStrategyData('strategies', immediately, () => loadMongoStrategies(immediately));
+    setStrategyCacheControl(res, url);
     res.status(200).json(result);
   } catch (error) {
     console.error(error);

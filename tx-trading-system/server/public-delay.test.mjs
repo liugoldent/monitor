@@ -7,6 +7,10 @@ test('public strategy cutoff uses Taipei time and delays across midnight', () =>
   assert.equal(publicStrategyCutoff(Date.parse('2026-11-28T00:00:00Z')), '2026-11-28 07:30:00');
 });
 
+test('VIP strategy cutoff uses the current Taipei time across midnight', () => {
+  assert.equal(publicStrategyCutoff(Date.parse('2026-11-28T16:15:00Z'), true), '2026-11-29 00:15:00');
+});
+
 test('public H2 and H3 filters always include the delay cutoff', () => {
   const cutoff = '2026-11-28 21:00:00';
   assert.deepEqual(publicTradeFilter(cutoff), { timestamp: { $lte: cutoff } });

@@ -3,7 +3,8 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadMongoMarket, loadMongoStrategies, loadMongoChartSignals } from './mongo-data.mjs';
-import { cachedStrategyData } from './strategy-cache.mjs';
+import { cachedHStrategyData, cachedStrategyData } from './strategy-cache.mjs';
+import { allowsImmediateStrategies } from './api-request.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const production = process.argv.includes('--production');
@@ -20,7 +21,8 @@ const server = http.createServer(async (req, res) => {
       if (url.pathname === '/api/health') { res.end(JSON.stringify({ app: 'tx-trading-system', status: 'ok' })); return; }
       if (url.pathname === '/api/strategies') {
         try {
-          res.end(JSON.stringify(await cachedStrategyData('strategies', loadMongoStrategies)));
+          const immediately = allowsImmediateStrategies(req, url);
+          res.end(JSON.stringify(await cachedHStrategyData('strategies', immediately, () => loadMongoStrategies(immediately))));
         }
         catch (error) { console.error(error.message); res.writeHead(500); res.end(JSON.stringify({ error: '無法讀取 MongoDB 策略資料。' })); }
         return;
@@ -28,7 +30,8 @@ const server = http.createServer(async (req, res) => {
       if (url.pathname === '/api/chart-signals') {
         const date = url.searchParams.get('date');
         const from = url.searchParams.get('from') || undefined;
-        res.end(JSON.stringify(await cachedStrategyData(`chart:${date}:${from}`, () => loadMongoChartSignals(date, from))));
+        const immediately = allowsImmediateStrategies(req, url);
+        res.end(JSON.stringify(await cachedHStrategyData(`chart:${date}:${from}`, immediately, () => loadMongoChartSignals(date, from, immediately))));
         return;
       }
       if (url.pathname !== '/api/market') { res.writeHead(404); res.end(JSON.stringify({ error: '找不到 API' })); return; }

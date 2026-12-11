@@ -1,7 +1,3 @@
-.strategy-price-benchmark { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: -8px 0 22px; color: var(--secondary); font-size: 12px; }
-.h-system + .strategy-price-benchmark { margin-top: 20px; line-height: 1.6; }
-.strategy-price-benchmark strong { color: var(--text); font-size: 16px; font-variant-numeric: tabular-nums; }
-.strategy-price-benchmark>span { margin-left: 4px; }
 .portfolio-summary {
   display: grid; grid-template-columns: 1fr 1fr; gap: 48px; align-items: center;
   background: var(--surface); border: 1px solid var(--separator); border-radius: 18px;
@@ -23,8 +19,6 @@
 .strategy-pricing>span { display: inline-flex; align-items: baseline; gap: 6px; }
 .strategy-pricing .price-source { align-items: center; padding: 2px 7px; border: 1px solid var(--separator); border-radius: 5px; color: var(--secondary); font-size: 10px; white-space: nowrap; }
 .strategy-pricing b { color: var(--text); font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
-.strategy-pricing b.point-profit { color: var(--up); }
-.strategy-pricing b.point-loss { color: var(--down); }
 .h-system-card .strategy-pricing { margin-top: 15px; }
 .record-age { white-space: nowrap; }
 .record-age.stale { color: var(--ma-warm); }

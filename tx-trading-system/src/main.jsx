@@ -7,6 +7,7 @@ import './styles.css';
 import LoadingState from './LoadingState.jsx';
 import { isAtLatest, reconcileRange } from './chart-range.mjs';
 import { buildStrategyMarkers } from './strategy-markers.mjs';
+import { fetchStrategyData } from './strategy-request.mjs';
 import { relativeTime } from './relative-time.mjs';
 
 const StrategyBoard = lazy(() => import('./StrategyBoard.jsx'));
@@ -196,10 +197,10 @@ function App() {
     const controller = new AbortController();
     const load = async () => {
       try {
-        const response = await fetch(`/api/chart-signals?date=${encodeURIComponent(chartDate)}&from=${encodeURIComponent(chartStartDate)}`, { signal: controller.signal });
+        const response = await fetchStrategyData(`/api/chart-signals?date=${encodeURIComponent(chartDate)}&from=${encodeURIComponent(chartStartDate)}`, controller.signal);
         if (!response.ok) throw new Error('無法讀取策略點位');
         const result = await response.json();
-        if (!controller.signal.aborted) setStrategySignals({ date: chartDate, from: chartStartDate, rows: result.signals ?? [], positions: result.positions ?? null, delayedUntil: result.delayedUntil ?? '' });
+        if (!controller.signal.aborted) setStrategySignals({ date: chartDate, from: chartStartDate, rows: result.signals ?? [], positions: result.positions ?? null, delayedUntil: result.delayedUntil ?? '', h3Until: result.h3Until, immediately: result.immediately });
       } catch (error) { if (!controller.signal.aborted) setStrategySignals({ date: chartDate, from: chartStartDate, rows: [], positions: null, delayedUntil: '' }); }
     };
     load();
@@ -233,7 +234,7 @@ function App() {
       {initialLoading ? <LoadingState label="行情資料載入中…" /> : <Routes><Route path="/chart" element={<>
         <section className="market-summary"><div className="price-block"><span className="label">{date ? '所選日期收盤價' : '最新收盤價'}</span><div className={change >= 0 ? 'up' : 'down'}><strong>{fmt(last?.close)}</strong><span>{change == null ? '—' : change >= 0 ? <ArrowUpRight size={17}/> : <ArrowDownRight size={17}/>} {change == null ? '—' : `${change > 0 ? '+' : ''}${fmt(change)} (${(change / previous.close * 100).toFixed(2)}%)`}</span></div><small>最後 K 線 · {last?.localTime ?? '—'}{last && `（${relativeTime(last.localTime, now)}）`}</small></div><div className="summary-stat"><span>當日最高</span><strong>{candles.length ? fmt(Math.max(...candles.map(r => r.candle.high))) : '—'}</strong></div><div className="summary-stat"><span>當日最低</span><strong>{candles.length ? fmt(Math.min(...candles.map(r => r.candle.low))) : '—'}</strong></div><div className="summary-stat"><span>分鐘對齊</span><strong>{fmt(currentData?.stats.matched)}<small> / {fmt(currentData?.rows.length)}</small></strong></div><div className="summary-stat last-stat"><span>資料狀態</span><strong className="status-text"><span className="status-dot"/>{currentData?.rows.length ? 'MongoDB 已載入' : '等待資料'}</strong><small>非交易所即時報價</small></div></section>
         <section className="chart-board" ref={board}>
-          <div className="chart-toolbar"><div className="chart-title"><ChartCandlestick size={16}/><strong>行情圖表</strong><span>1m · H2／H3 延遲 30 分鐘</span></div><div className="chart-actions"><button className={following && !date ? 'active follow-button' : 'follow-button'} title="回到最新資料並跟隨右端，保留目前縮放比例" onClick={() => { setDate(''); setScope({ value: 'latest' }); }}><ChevronRight size={14}/>{following && !date ? '跟隨最新' : '回到最新'}</button><button className={auto ? 'active auto-button' : 'auto-button'} onClick={() => setAuto(v => !v)}><Radio size={14}/>{auto ? '30 秒自動讀取' : '自動讀取已暫停'}</button><button className={`strategy-markers-button ${showStrategyMarkers ? 'active' : ''}`} aria-pressed={showStrategyMarkers} title="切換延遲 30 分鐘的 h2／h3 進出場：向上為多、向下為空；依秒級事件時間對齊一分 K 棒" onClick={() => setShowStrategyMarkers(value => !value)}><Layers size={14}/><span>策略點位</span></button><span className="separator"/><button title="顯示全部當日資料" onClick={() => setScope({ value: 'all' })}><Expand size={15}/><span>全覽</span></button><button title="全螢幕" onClick={async () => { try { if (document.fullscreenElement) await document.exitFullscreen(); else await board.current.requestFullscreen(); } catch { setError('目前瀏覽器不支援全螢幕，請使用圖表全覽。'); } }}><Expand size={15}/></button></div></div>
+          <div className="chart-toolbar"><div className="chart-title"><ChartCandlestick size={16}/><strong>行情圖表</strong><span>1m · {strategySignals.immediately ? 'H2 延遲 30 分鐘 · H3 VIP 即時' : 'H2／H3 延遲 30 分鐘'}</span></div><div className="chart-actions"><button className={following && !date ? 'active follow-button' : 'follow-button'} title="回到最新資料並跟隨右端，保留目前縮放比例" onClick={() => { setDate(''); setScope({ value: 'latest' }); }}><ChevronRight size={14}/>{following && !date ? '跟隨最新' : '回到最新'}</button><button className={auto ? 'active auto-button' : 'auto-button'} onClick={() => setAuto(v => !v)}><Radio size={14}/>{auto ? '30 秒自動讀取' : '自動讀取已暫停'}</button><button className={`strategy-markers-button ${showStrategyMarkers ? 'active' : ''}`} aria-pressed={showStrategyMarkers} title="切換 h2／h3 進出場：向上為多、向下為空；依秒級事件時間對齊一分 K 棒" onClick={() => setShowStrategyMarkers(value => !value)}><Layers size={14}/><span>策略點位</span></button><span className="separator"/><button title="顯示全部當日資料" onClick={() => setScope({ value: 'all' })}><Expand size={15}/><span>全覽</span></button><button title="全螢幕" onClick={async () => { try { if (document.fullscreenElement) await document.exitFullscreen(); else await board.current.requestFullscreen(); } catch { setError('目前瀏覽器不支援全螢幕，請使用圖表全覽。'); } }}><Expand size={15}/></button></div></div>
           <div className="price-legend"><div className="ohlc">
             <strong>小台指 · 1 · TX</strong>
             <span>{hover ? focus?.localTime : last?.localTime}</span>
@@ -242,7 +243,8 @@ function App() {
               const record = strategySignals.positions?.[strategy];
               const position = record?.position;
               const direction = position === 1 ? '多' : position === -1 ? '空' : position === 0 ? '空手' : '—';
-              const detail = `${strategy} 截至 ${strategySignals.delayedUntil || '尚未載入'} 的延遲紀錄推算：${direction}；最後事件 ${record?.time ?? '無紀錄'}。非券商即時庫存。`;
+              const cutoff = strategy === 'h3' ? strategySignals.h3Until ?? strategySignals.delayedUntil : strategySignals.delayedUntil;
+              const detail = `${strategy} 截至 ${cutoff || '尚未載入'} 的策略紀錄推算：${direction}；最後事件 ${record?.time ?? '無紀錄'}。`;
               return <span key={strategy} className={`strategy-position ${position === 1 ? 'long' : position === -1 ? 'short' : 'neutral'}`} title={detail} aria-label={detail}><span>{strategy}</span><b>{direction}</b></span>;
             })}
           </div><div className="legend-toggles"><Layers size={13}/>{priceLines.map(([key, name, color]) => <button key={key} className={!visible[key] ? 'muted-toggle' : ''} aria-pressed={visible[key]} onClick={() => toggle(key)}><i style={{ background: color }}/>{name}<b style={{ color }}>{fmt(focusCandle?.[key])}</b></button>)}</div><div className="legend-toggles ma960-bands">{ma960Bands.map(([key, name, color, offset]) => <button key={key} className={!visible[key] ? 'muted-toggle' : ''} title={`${visible[key] ? '隱藏' : '顯示'}${name}`} aria-pressed={visible[key]} onClick={() => toggle(key)}><i style={{ background: color }}/>{name}<b>{fmt(priceLineValue(focusCandle, key, offset))}</b></button>)}</div></div>

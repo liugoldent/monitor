@@ -5,8 +5,8 @@ import { MongoClient } from 'mongodb';
 import { joinRows, normalizeRecords } from './data.mjs';
 import { summarizeStrategyRows } from './strategies.mjs';
 import { latestTradePosition, tradeChartEvent } from './chart-signals.mjs';
-import { availableCandleEntry, floatingPoints, latestOpenEvent, priceNumber } from './position-points.mjs';
-import { publicStrategyCutoff, publicTradeFilter } from './public-delay.mjs';
+import { availableCandleEntry, latestOpenEvent, priceNumber } from './position-points.mjs';
+import { hStrategyCutoffs, publicTradeFilter } from './public-delay.mjs';
 
 let client;
 let datesCache;
@@ -27,11 +27,13 @@ async function db() {
   return client.db(database);
 }
 
-async function loadLatestHPositions(databaseHandle, cutoff) {
-  const latestTrade = name => databaseHandle.collection(name).find(publicTradeFilter(cutoff), {
+async function loadLatestHPositions(databaseHandle, { delayedUntil, h3Until }) {
+  const latestTrade = (name, cutoff) => databaseHandle.collection(name).find(publicTradeFilter(cutoff), {
     projection: { _id: 0, timestamp: 1, action: 1, side: 1, price: 1 },
   }).sort({ timestamp: -1, action: 1 }).limit(1).toArray();
-  const [latestH2, latestH3] = await Promise.all([latestTrade('h2_trades'), latestTrade('h_trades')]);
+  const [latestH2, latestH3] = await Promise.all([
+    latestTrade('h2_trades', delayedUntil), latestTrade('h_trades', h3Until),
+  ]);
   const position = row => {
     const result = latestTradePosition(row);
     return { ...result, entryPrice: result.position ? priceNumber(row?.price) : null };
@@ -75,17 +77,14 @@ export async function loadMongoMarket(requestedDate, history = false) {
   };
 }
 
-export async function loadMongoStrategies() {
+export async function loadMongoStrategies(immediately = false) {
   const databaseHandle = await db();
   const candles = databaseHandle.collection('candles_1m');
-  const [rows, publicH, latestCandles] = await Promise.all([
+  const cutoffs = hStrategyCutoffs(immediately);
+  const [rows, hPositions] = await Promise.all([
     databaseHandle.collection('strategy_signals').find({}, { projection: { _id: 0 } }).sort({ source_order: 1 }).toArray(),
-    loadMongoDelayedHData(),
-    candles.find({ Symbol: 'MXF1!' }, { projection: { _id: 0, 'TradingView Time': 1, Close: 1 } })
-      .sort({ date: -1, 'TradingView Time': -1 }).limit(5).toArray(),
+    loadLatestHPositions(databaseHandle, cutoffs),
   ]);
-  const latestCandle = latestCandles.find(row => priceNumber(row.Close) !== null && /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(row['TradingView Time'] ?? ''));
-  const market = latestCandle ? { close: priceNumber(latestCandle.Close), time: latestCandle['TradingView Time'] } : null;
   const result = summarizeStrategyRows(rows);
   const strategies = await Promise.all(result.strategies.map(async strategy => {
     const opening = latestOpenEvent(strategy);
@@ -98,54 +97,34 @@ export async function loadMongoStrategies() {
     const entry = availableCandleEntry(candle, receivedAt);
     return { ...strategy,
       entry: opening ? { signalTime: opening.time, price: entry?.price ?? null, candleTime: entry?.time ?? null, source: 'available-candle-close' } : null,
-      floatingPoints: floatingPoints(strategy.position, entry?.price, market?.close),
     };
   }));
-  return { ...result, strategies, hPositions: publicH.hPositions, delayedUntil: publicH.delayedUntil,
-    hMarket: publicH.market, market, refreshedAt: new Date().toISOString() };
+  return { ...result, strategies, hPositions, ...cutoffs, immediately, refreshedAt: new Date().toISOString() };
 }
 
-async function loadMongoDelayedHData() {
-  const databaseHandle = await db();
-  const delayedUntil = publicStrategyCutoff();
-  const [hPositions, latestCandle] = await Promise.all([
-    loadLatestHPositions(databaseHandle, delayedUntil),
-    databaseHandle.collection('candles_1m').find({ Symbol: 'MXF1!', date: { $lte: delayedUntil.slice(0, 10) }, 'TradingView Time': { $lte: delayedUntil } }, {
-      projection: { _id: 0, 'TradingView Time': 1, Close: 1 },
-    }).sort({ date: -1, 'TradingView Time': -1 }).limit(5).toArray(),
-  ]);
-  const candle = latestCandle.find(row => priceNumber(row.Close) !== null);
-  const market = candle ? { close: priceNumber(candle.Close), time: candle['TradingView Time'] } : null;
-  const pricedHPositions = Object.fromEntries(Object.entries(hPositions).map(([code, position]) => [code, {
-    ...position, floatingPoints: floatingPoints(position.position, position.entryPrice, market?.close),
-  }]));
-  return { delayedUntil, hPositions: pricedHPositions, market };
-}
-
-export async function loadMongoChartSignals(date, from = date) {
+export async function loadMongoChartSignals(date, from = date, immediately = false) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date ?? '')) throw new RangeError('日期格式錯誤');
   if (!/^\d{4}-\d{2}-\d{2}$/.test(from ?? '') || from > date) throw new RangeError('起始日期格式錯誤');
   if (Date.parse(`${date}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`) > 45 * 86400000) {
     throw new RangeError('查詢區間不得超過 45 天');
   }
   const databaseHandle = await db();
-  const delayedUntil = publicStrategyCutoff();
-  const dateRange = publicTradeFilter(delayedUntil, from, date);
+  const cutoffs = hStrategyCutoffs(immediately);
   const [h2Trades, h3Trades, positions] = await Promise.all([
-    databaseHandle.collection('h2_trades').find(dateRange, {
+    databaseHandle.collection('h2_trades').find(publicTradeFilter(cutoffs.delayedUntil, from, date), {
       projection: { _id: 0, timestamp: 1, action: 1, side: 1 },
     }).toArray(),
-    databaseHandle.collection('h_trades').find(dateRange, {
+    databaseHandle.collection('h_trades').find(publicTradeFilter(cutoffs.h3Until, from, date), {
       projection: { _id: 0, timestamp: 1, action: 1, side: 1 },
     }).toArray(),
-    loadLatestHPositions(databaseHandle, delayedUntil),
+    loadLatestHPositions(databaseHandle, cutoffs),
   ]);
   const signals = [
     ...h2Trades.map(row => tradeChartEvent(row, 'h2')),
     ...h3Trades.map(row => tradeChartEvent(row, 'h3')),
   ].filter(Boolean);
   return {
-    date, from, signals, delayedUntil,
+    date, from, signals, ...cutoffs, immediately,
     positions,
     refreshedAt: new Date().toISOString(),
   };

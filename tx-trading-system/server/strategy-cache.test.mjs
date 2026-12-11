@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { cachedStrategyData } from './strategy-cache.mjs';
+import { cachedHStrategyData, cachedStrategyData } from './strategy-cache.mjs';
 
 test('repeated and concurrent strategy reads share one database load', async () => {
   let loads = 0;
@@ -12,4 +12,12 @@ test('repeated and concurrent strategy reads share one database load', async () 
   const third = await cachedStrategyData('test-concurrent', load);
   assert.deepEqual([first, second, third], [{ position: -1 }, { position: -1 }, { position: -1 }]);
   assert.equal(loads, 1);
+});
+
+test('VIP strategy reads bypass the public cache without populating it', async () => {
+  const key = 'test-vip';
+  await cachedHStrategyData(key, false, async () => 'delayed');
+  assert.equal(await cachedHStrategyData(key, true, async () => 'latest'), 'latest');
+  assert.equal(await cachedHStrategyData(key, true, async () => 'newer'), 'newer');
+  assert.equal(await cachedHStrategyData(key, false, async () => 'unexpected'), 'delayed');
 });

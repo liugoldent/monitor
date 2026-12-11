@@ -1,13 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { availableCandleEntry, floatingPoints, latestOpenEvent, priceNumber } from './position-points.mjs';
+import { availableCandleEntry, latestOpenEvent, priceNumber } from './position-points.mjs';
 
-test('long and short open positions use signed point changes; flat and missing prices stay unknown', () => {
-  assert.equal(floatingPoints(1, 39248, 39177), -71);
-  assert.equal(floatingPoints(-1, 39323, 39177), 146);
-  assert.equal(floatingPoints(-1, 39281, 39177), 104);
-  assert.equal(floatingPoints(0, 39248, 39177), null);
-  assert.equal(floatingPoints(1, null, 39177), null);
+test('missing prices stay unknown', () => {
   assert.equal(priceNumber(''), null);
 });
 

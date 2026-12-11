@@ -1,6 +1,10 @@
 const cache = new Map();
 const ttlMs = 30000;
 
+export function cachedHStrategyData(key, immediately, load) {
+  return immediately ? load() : cachedStrategyData(key, load);
+}
+
 export async function cachedStrategyData(key, load) {
   const now = Date.now();
   const hit = cache.get(key);

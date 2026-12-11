@@ -6,11 +6,6 @@ export function priceNumber(value) {
   return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
 }
 
-export function floatingPoints(position, entryPrice, latestClose) {
-  if (!Number.isFinite(position) || position === 0 || entryPrice == null || latestClose == null) return null;
-  return Math.round((latestClose - entryPrice) * Math.sign(position) * 100) / 100;
-}
-
 export function latestOpenEvent(strategy) {
   if (!strategy || !strategy.position) return null;
   return strategy.events.find(event =>
