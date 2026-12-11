@@ -1,5 +1,5 @@
 import { loadMongoChartSignals } from '../server/mongo-data.mjs';
-import { allowGet, allowsImmediateStrategies, setStrategyCacheControl } from '../server/api-request.mjs';
+import { allowGet, requestsImmediateStrategies, setStrategyCacheControl } from '../server/api-request.mjs';
 import { cachedHStrategyData } from '../server/strategy-cache.mjs';
 
 export default async function handler(req, res) {
@@ -8,9 +8,9 @@ export default async function handler(req, res) {
     const url = new URL(req.url, 'https://localhost');
     const date = url.searchParams.get('date');
     const from = url.searchParams.get('from') || undefined;
-    const immediately = allowsImmediateStrategies(req, url);
+    const immediately = requestsImmediateStrategies(url);
     const result = await cachedHStrategyData(`chart:${date}:${from}`, immediately, () => loadMongoChartSignals(date, from, immediately));
-    setStrategyCacheControl(res, url);
+    setStrategyCacheControl(res, immediately);
     res.status(200).json(result);
   } catch (error) {
     if (!(error instanceof RangeError)) console.error(error);

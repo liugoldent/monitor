@@ -1,13 +1,13 @@
 export function fetchStrategyData(path, signal) {
-  let token;
+  let immediately = false;
   try {
-    token = localStorage.getItem('immediately')?.trim();
+    immediately = localStorage.getItem('immediately') === 'true';
   } catch {
     // Use the public view if browser storage is unavailable.
   }
-  if (!token || !/^[!-~]+$/.test(token)) return fetch(path, { signal });
+  if (!immediately) return fetch(path, { signal });
 
   const url = new URL(path, window.location.origin);
-  url.searchParams.set('immediately', '1');
-  return fetch(url, { signal, headers: { Authorization: `Bearer ${token}` }, cache: 'no-store' });
+  url.searchParams.set('immediately', 'true');
+  return fetch(url, { signal, cache: 'no-store' });
 }

@@ -1,19 +1,9 @@
-import { timingSafeEqual } from 'node:crypto';
-
 export function requestsImmediateStrategies(url) {
-  return url.searchParams.get('immediately') === '1';
+  return url.searchParams.get('immediately') === 'true';
 }
 
-export function allowsImmediateStrategies(req, url, token = process.env.H_STRATEGY_VIP_TOKEN) {
-  const authorization = req.headers?.authorization;
-  if (!requestsImmediateStrategies(url) || !token || typeof authorization !== 'string') return false;
-  const expected = Buffer.from(`Bearer ${token}`);
-  const actual = Buffer.from(authorization);
-  return actual.length === expected.length && timingSafeEqual(actual, expected);
-}
-
-export function setStrategyCacheControl(res, url) {
-  res.setHeader('Cache-Control', requestsImmediateStrategies(url)
+export function setStrategyCacheControl(res, immediately) {
+  res.setHeader('Cache-Control', immediately
     ? 'private, no-store'
     : 'public, max-age=15, s-maxage=30, stale-while-revalidate=30');
 }

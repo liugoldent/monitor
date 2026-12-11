@@ -22,14 +22,14 @@ npm run dev
 
 ### H3 VIP 即時模式
 
-在 Vercel 專案環境變數或啟動本機 Node 伺服器的環境設定 `H_STRATEGY_VIP_TOKEN`，值使用隨機產生的英數字串。重新部署或啟動後，在網站的瀏覽器開發者工具執行以下指令，將示例字串換成相同的通行碼。
+在網站的瀏覽器開發者工具執行以下指令。
 
 ```js
-localStorage.setItem('immediately', '你的 VIP 通行碼');
+localStorage.setItem('immediately', 'true');
 location.reload();
 ```
 
-伺服器驗證成功後，行情圖表和策略看板會標示「H2 延遲 30 分鐘 · H3 VIP 即時」，每 30 秒讀取 MongoDB 的最新 H3 資料。VIP 請求使用獨立的查詢參數和 Authorization 標頭，回應不進入快取。通行碼未設定或不符時使用公開延遲資料。停用時執行 `localStorage.removeItem('immediately')` 並重新整理。
+行情圖表和策略看板會標示「H2 延遲 30 分鐘 · H3 VIP 即時」，每 30 秒讀取 MongoDB 的最新 H3 資料。任何知道此設定的人都可開啟。即時請求使用 `immediately=true` 查詢參數，回應不進入快取。停用時執行 `localStorage.removeItem('immediately')` 並重新整理。
 
 也已整合到專案根目錄的 Windows 啟停工具：雙擊 `C:\Users\USER\Desktop\monitor\run-windows-services.cmd` 會隨原有服務安裝所需套件、建置並在背景啟動前端；雙擊 `stop-windows-services.cmd` 會一起停止。啟動後開啟 http://127.0.0.1:5173 。啟動器會記錄前端 PID、建立時間與絕對執行路徑，停止時只關閉驗證為本專案的程序。記錄與輸出位於 `.runtime/service.json`、`.runtime/stdout.log`、`.runtime/stderr.log`（不加入 Git）。若先前用 `npm run dev` 手動啟動，請先在該終端機按 Ctrl+C 釋放 5173，避免和背景服務衝突。原有 `-NoPull` / `-NoBuild` 參數仍可用；`-NoBuild` 需要已安裝套件及已產生的 dist。
 
@@ -78,7 +78,7 @@ python backend-futures-py/backfill_chart_mongo.py
 
 ## 策略看板
 
-`/strategies` 每 30 秒更新。訪客可直接查看從 `h2_trades`、`h_trades` 推算的 30 分鐘延遲 H2／H3 方向與進場價，以及 `strategy_signals` 中財神／智能的即時狀態、摘要及歷史事件。`GET /api/strategies` 的 `hPositions` 內，H2 固定使用延遲資料，H3 按伺服器驗證結果回傳延遲或最新資料。
+`/strategies` 每 30 秒更新。訪客可直接查看從 `h2_trades`、`h_trades` 推算的 30 分鐘延遲 H2／H3 方向與進場價，以及 `strategy_signals` 中財神／智能的即時狀態、摘要及歷史事件。`GET /api/strategies` 的 `hPositions` 內，H2 固定使用延遲資料，H3 預設延遲 30 分鐘，帶有 `immediately=true` 時回傳最新資料。
 
 - H 系列獨立顯示 h2、h3 在查詢截止時間的多單、空單、空手或無紀錄，並獨立統計多空策略數；不併入財神／智能的淨倉位或策略數。方向以截止時間前各自最新交易紀錄的進場／出場推算。
 - H2/H3 開倉時顯示 `h2_trades`／`h_trades` 的虛擬進場價；財神／智能訊號本身沒有成交價，開倉時以訊號收到前 120 秒內已寫入 MongoDB 的最近一根 K 線收盤價作進場參考。未取得可靠進場參考價時顯示「—」。

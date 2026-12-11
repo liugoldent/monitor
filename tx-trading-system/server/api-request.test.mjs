@@ -5,7 +5,7 @@ import market from '../api/market.js';
 import chartSignals from '../api/chart-signals.js';
 import strategies from '../api/strategies.js';
 import health from '../api/health.js';
-import { allowsImmediateStrategies, setStrategyCacheControl } from './api-request.mjs';
+import { requestsImmediateStrategies, setStrategyCacheControl } from './api-request.mjs';
 
 function response() {
   return {
@@ -46,28 +46,25 @@ test('health endpoint remains available for GET only', () => {
   assert.equal(post.statusCode, 405);
 });
 
-test('VIP strategy requests require the configured token and use private responses', () => {
-  const vipUrl = new URL('https://example.test/api/strategies?immediately=1');
+test('only immediately=true selects the live response and bypasses shared caching', () => {
+  const vipUrl = new URL('https://example.test/api/strategies?immediately=true');
   const publicUrl = new URL('https://example.test/api/strategies');
-  const valid = { headers: { authorization: 'Bearer test-token' } };
-  assert.equal(allowsImmediateStrategies(valid, vipUrl, 'test-token'), true);
-  assert.equal(allowsImmediateStrategies(valid, vipUrl, ''), false);
-  assert.equal(allowsImmediateStrategies(valid, publicUrl, 'test-token'), false);
-  assert.equal(allowsImmediateStrategies({}, vipUrl, 'test-token'), false);
-  assert.equal(allowsImmediateStrategies(valid, vipUrl, 'badx-token'), false);
+  assert.equal(requestsImmediateStrategies(vipUrl), true);
+  assert.equal(requestsImmediateStrategies(publicUrl), false);
+  assert.equal(requestsImmediateStrategies(new URL('?immediately=false', publicUrl)), false);
 
   const vipResponse = response();
-  setStrategyCacheControl(vipResponse, vipUrl);
+  setStrategyCacheControl(vipResponse, true);
   assert.equal(vipResponse.headers['Cache-Control'], 'private, no-store');
   const publicResponse = response();
-  setStrategyCacheControl(publicResponse, publicUrl);
+  setStrategyCacheControl(publicResponse, false);
   assert.match(publicResponse.headers['Cache-Control'], /^public,/);
 });
 
 test('only H3 uses latest trades in VIP mode and strategy responses omit floating points', async t => {
   const env = process.env;
   t.mock.method(Date, 'now', () => Date.parse('2026-11-29T04:00:00Z'));
-  process.env = { ...env, MONGO_URI: 'mongodb://localhost', H_STRATEGY_VIP_TOKEN: 'test-token' };
+  process.env = { ...env, MONGO_URI: 'mongodb://localhost' };
   t.after(() => { process.env = env; });
 
   const older = { timestamp: '2026-11-29 11:20:00', action: 'enter', side: 'bull', price: 38000 };
@@ -89,9 +86,8 @@ test('only H3 uses latest trades in VIP mode and strategy responses omit floatin
     },
   }));
 
-  const headers = { authorization: 'Bearer test-token' };
   const vipChart = response();
-  await chartSignals({ method: 'GET', url: '/api/chart-signals?date=2026-11-29&immediately=1', headers }, vipChart);
+  await chartSignals({ method: 'GET', url: '/api/chart-signals?date=2026-11-29&immediately=true' }, vipChart);
   assert.equal(vipChart.statusCode, 200);
   assert.equal(vipChart.body.positions.h2.time, older.timestamp);
   assert.equal(vipChart.body.positions.h3.time, newer.timestamp);
@@ -99,7 +95,7 @@ test('only H3 uses latest trades in VIP mode and strategy responses omit floatin
   assert.ok(vipChart.body.signals.every(signal => signal.strategy !== 'h2' || signal.time === older.timestamp));
 
   const vipBoard = response();
-  await strategies({ method: 'GET', url: '/api/strategies?immediately=1', headers }, vipBoard);
+  await strategies({ method: 'GET', url: '/api/strategies?immediately=true' }, vipBoard);
   assert.equal(vipBoard.statusCode, 200);
   assert.equal(vipBoard.body.hPositions.h2.entryPrice, older.price);
   assert.equal(vipBoard.body.hPositions.h3.entryPrice, newer.price);
