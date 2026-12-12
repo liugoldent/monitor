@@ -1,0 +1,2336 @@
+{
+  "root": "C:\\Users\\USER\\Desktop\\monitor",
+  "selected": [
+    {
+      "path": "docs/research/h3-profit-grid-20261028/results.json",
+      "bytes": 204203,
+      "sha256": "d788d8e62c3b1ec5c2813a89c9b484e8deee7d21b8f30f3d822f8768ce077408"
+    },
+    {
+      "path": "docs/research/h3-profit-grid-20261028/summary.csv",
+      "bytes": 39266,
+      "sha256": "682ee09736acb8474b3af9c9ec8af9e3553a9bb0f4587f2d016ed86cff11c7cf"
+    },
+    {
+      "path": "docs/research/h3-profit-grid-20261028/trades.csv",
+      "bytes": 1053660,
+      "sha256": "9362b2f09bb5ce4f344b2486bfe7a447012036b2d4e2ae88a468e644e047548e"
+    },
+    {
+      "path": "outputs/backend_cleanup_20261102.log",
+      "bytes": 251,
+      "sha256": "656130cfc01b27f2dc181cb27c2eedc5b0d150cc047ff9ad0e97ecfcb6ca2c37"
+    },
+    {
+      "path": "outputs/cleanup-audit-20261212/lunch-research-before-rollback-20261212-202009.zip",
+      "bytes": 61256899,
+      "sha256": "84928c14a1057b2467a05437d6a88dd475e07516eead27ef55ba13c8d69611c7"
+    },
+    {
+      "path": "outputs/cleanup-audit-20261212/lunch-research-initial-h2-h3-20261212.zip",
+      "bytes": 52046,
+      "sha256": "7330249c7be4581bee36c1478fe21420179217a72e6d9c8c61322ab638d37a57"
+    },
+    {
+      "path": "outputs/cleanup-audit-run.log",
+      "bytes": 12509,
+      "sha256": "07fd7094ce68d80c65ecdda14fa3e2710ca1d7bc874eb3de0ad0ef71576afc43"
+    },
+    {
+      "path": "outputs/folder_cleanup_20261102.log",
+      "bytes": 205,
+      "sha256": "da1ed24e31288da3e27f06b18c6b62405526c2df3f89b6039443a2042632ec20"
+    },
+    {
+      "path": "outputs/h3_cleanup_20261102.log",
+      "bytes": 270,
+      "sha256": "4141e6b7b3221f0189d9fcfc3537275b822154407ca6db03703a0a3c47ad6eee"
+    },
+    {
+      "path": "outputs/test_cleanup_20261102.log",
+      "bytes": 999,
+      "sha256": "337b2fcc89053fdd6e5e17d0bf85eb3c36bf37ed0e898e17ca1e57ffdb641337"
+    },
+    {
+      "path": "outputs/ut_guerrilla_20261102/analyze.py",
+      "bytes": 14021,
+      "sha256": "46d63feec4de7853dbbe0761557876918e3fcfd9ae3b14b9255086b441742f57"
+    },
+    {
+      "path": "outputs/ut_guerrilla_20261102/make_report.py",
+      "bytes": 10495,
+      "sha256": "32472ea80afd10344a6f4cac1bbf55e2a0f77ec5a6ababbe22b326f937fabfce"
+    },
+    {
+      "path": "outputs/ut_guerrilla_20261102/report_tv_verification.py",
+      "bytes": 10227,
+      "sha256": "bcd317761e478c234a67b923fcb2067df165b8149d0e6e228e2ad14f222dbf29"
+    },
+    {
+      "path": "outputs/ut_guerrilla_20261102/short_holds.py",
+      "bytes": 4542,
+      "sha256": "ccd21f8bba3301e1dfb07441fb490ecbdc37030e229612c09da1c29b63db4fe8"
+    },
+    {
+      "path": "outputs/ut_guerrilla_20261102/tv_label_concordance.csv",
+      "bytes": 37788,
+      "sha256": "d447fdd0ac0002c974865e11b0bf43c1b3622f9a4537b40bdef9374419b78617"
+    },
+    {
+      "path": "outputs/ut_guerrilla_20261102/tv_threshold_forward_diagnostics.csv",
+      "bytes": 11119,
+      "sha256": "d5c9acb116a707a266fd7780606771bc42e8e65f2d2779ddd099449e07ab009d"
+    },
+    {
+      "path": "outputs/ut_guerrilla_20261102/tv_threshold_replay_summary.csv",
+      "bytes": 2681,
+      "sha256": "b3353c4ab0e2bc8d9716a70c81e39c9b6c69c8277ea4dc384592d4fa102eb0f6"
+    },
+    {
+      "path": "outputs/ut_guerrilla_20261102/tv_threshold_trades.csv",
+      "bytes": 24755,
+      "sha256": "b20cf54a702c9fae6da99a8b0aa549c9c4fb991d78ff7e1499ac3dc4963d4529"
+    },
+    {
+      "path": "outputs/ut_guerrilla_20261102/verify_tv.py",
+      "bytes": 6414,
+      "sha256": "0fa00faef6f2056a43f01ef222c2c006fdc7db80524f32bc0fd58c20a5ec38af"
+    },
+    {
+      "path": "outputs/ut_guerrilla_20261102_today/today.py",
+      "bytes": 5098,
+      "sha256": "71da6ca9fb1fc2551c0fc6df9e5e1eefad79af72aeaeddd1eb31dbd5bea248eb"
+    },
+    {
+      "path": "outputs/ut_guerrilla_20261102_today/tv_today_concordance.csv",
+      "bytes": 3679,
+      "sha256": "86a7b1c824c666ef3b3b2b679b18a6cf08656e51347a4709c7346f6a14c7fb32"
+    },
+    {
+      "path": "outputs/ut_guerrilla_20261102_today/verify_and_report.py",
+      "bytes": 4086,
+      "sha256": "f34c3ce8298f2a4b8449b0a0cafa362d687688894192d343dedeb8e7a0ba550d"
+    },
+    {
+      "path": "outputs/ut_guerrilla_20261102_today/wait_black.py",
+      "bytes": 8102,
+      "sha256": "49bfed0391a165cf85a69ad44c806a03c313e7c81a57b2ff6d9164b808ee1c8a"
+    },
+    {
+      "path": "scripts/__pycache__/plan_old_research_cleanup.cpython-312.pyc",
+      "bytes": 11880,
+      "sha256": "265cfb38591a89d4ce52ffa7af03dbedc3138218650764e7a61044b071fcd0b1"
+    },
+    {
+      "path": "scripts/analyze_six_strategy_risk.py",
+      "bytes": 18505,
+      "sha256": "fee45087becb9bd41f62c59de5b8e1e1a8bee77d07a8f18b1af38f2cf3221c47"
+    },
+    {
+      "path": "scripts/analyze_tradingview_x_zones.py",
+      "bytes": 8431,
+      "sha256": "b8500994e13827d8a1049013d7d606d9664406de617bfbc6e7cf0222556386c0"
+    },
+    {
+      "path": "scripts/backtest_ef_reverse_one.py",
+      "bytes": 6284,
+      "sha256": "21db8a9461d5de86c4d075442878fbdef522b0e905040f151b49650a9fba91db"
+    },
+    {
+      "path": "scripts/backtest_ef_strong_h_consensus.py",
+      "bytes": 17973,
+      "sha256": "e491851687a12433f3a12bf2c8f55c15ae25ac2b9e64a5f82694946e408015a2"
+    },
+    {
+      "path": "scripts/backtest_five_strategies_next_open.py",
+      "bytes": 29154,
+      "sha256": "8ea0483a9630036876c5d88c1f7fcaeb5571a842553d557be5ed4a6b9c3a41fc"
+    },
+    {
+      "path": "scripts/backtest_h3_profit_grid.py",
+      "bytes": 20809,
+      "sha256": "8a2157cd0c935e00a9a4144741507a932c4593ebe21906953e99e0c794987b52"
+    },
+    {
+      "path": "scripts/backtest_h_morning_flat.py",
+      "bytes": 11247,
+      "sha256": "0e0489485b404a649af95fd98bf3c510213c3f243f1b868597ba2678c2b3d51c"
+    },
+    {
+      "path": "scripts/compare_clamp_week_reverse.py",
+      "bytes": 10284,
+      "sha256": "6c37780cc46635d80e4ee535d5c3f5ef6a5c9fe042daa921732fadcf44410ceb"
+    },
+    {
+      "path": "scripts/compare_ef_live_candidates.py",
+      "bytes": 11949,
+      "sha256": "82f7216310c192dfd9db0a8cc37e39069ddca2e7327245fd8489501754779528"
+    },
+    {
+      "path": "scripts/scan_ef_reverse.py",
+      "bytes": 18356,
+      "sha256": "c47a324bf92556eeba63fbfe5705c3def3039f5f20f97a57d6fd72d47360b21b"
+    },
+    {
+      "path": "scripts/test_backtest_h3_profit_grid.py",
+      "bytes": 2959,
+      "sha256": "0447991088dc6aac6e4c39eafb4050d349b501c3868f24b27b00192aeae94508"
+    }
+  ],
+  "protected": [
+    {
+      "path": ".dockerignore",
+      "bytes": 1100,
+      "sha256": "461042e54ddbc13b41b465c12ff9b0b7a4bd5d657cd828ebc790994b9c34cb97"
+    },
+    {
+      "path": ".gitattributes",
+      "bytes": 123,
+      "sha256": "e9f4863454290723fbc7155829c8daa13a5d37b64112d395603ef868741c0712"
+    },
+    {
+      "path": ".gitignore",
+      "bytes": 2089,
+      "sha256": "87d5d6618a94d5d2f9cfaac8d4e4702c8c691a805d6c79ac4733b17b581ab8bc"
+    },
+    {
+      "path": "docker-compose.yml",
+      "bytes": 20537,
+      "sha256": "992b8800cc92705cfaf35b4de6dc9aca45b3e6019a9aba315836f279bb16d1cb"
+    },
+    {
+      "path": "docker.env.example",
+      "bytes": 949,
+      "sha256": "50bb07b161992182a67a6caff5241c447e2057a962ff5ab354f42e7cc8ac99d0"
+    },
+    {
+      "path": "DOCKER.md",
+      "bytes": 5518,
+      "sha256": "4ea6531ccf9cf7030aa97e37928fe58d2427b66f020da31c714926e069bfb0ab"
+    },
+    {
+      "path": "Dockerfile",
+      "bytes": 1782,
+      "sha256": "646f18dfe0f1c18a7663e2a3866bb8db46d36d8b7d0d96179f4546636abb1e6f"
+    },
+    {
+      "path": "index.html",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "initialize-telegram-relay-session.cmd",
+      "bytes": 207,
+      "sha256": "c28aecdb15da41b49205881e69b692f9a67152855f5a1701d555ff1027ab7a6d"
+    },
+    {
+      "path": "initialize-telegram-relay-session.ps1",
+      "bytes": 135,
+      "sha256": "8c378905e42e883aeb0bc0d4c5c253fe15678f588d3cad9dc1ddebaac2b1cea1"
+    },
+    {
+      "path": "multi_regression_channel_dw.pine",
+      "bytes": 7692,
+      "sha256": "839e1f00373182570d0110260eb3ad09022c7a4b1aa45e2f1ad2025670317df7"
+    },
+    {
+      "path": "READEME.md",
+      "bytes": 658,
+      "sha256": "27efe78a605ddb42e7f84b30c957fa08799a6980a6d67899a3e9c4c8b617d6d2"
+    },
+    {
+      "path": "run-services.sh",
+      "bytes": 278,
+      "sha256": "1b587d83d00919deb5dac3be1f2a518e0ccef889a3f98d3a616d9df3e025f3ee"
+    },
+    {
+      "path": "run-trade-services.sh",
+      "bytes": 157,
+      "sha256": "b77ed41b8d2454744865e48b61a8cb186c19a531d89f6dd05e025e475c358a78"
+    },
+    {
+      "path": "run-windows-services.cmd",
+      "bytes": 197,
+      "sha256": "06b7b9792cb6ca34eea644fd3c42edc002ecc7ab62264dc439a7c6115aff4946"
+    },
+    {
+      "path": "run-windows-services.ps1",
+      "bytes": 1333,
+      "sha256": "c049b9f840279b59b38c390daa71f897954ab122fee1a69e9a1bf53dd6fb8c0d"
+    },
+    {
+      "path": "simulation-switch-backup-20261016-a0de910e.zip",
+      "bytes": 24681,
+      "sha256": "113ce8e0060eceea069b6bbca3b5970b663ae9e1988224d93d286e12d6dbf16f"
+    },
+    {
+      "path": "stop-windows-services.cmd",
+      "bytes": 203,
+      "sha256": "e8b26991fe9079a7ae24c835f8ea89f4e2a2e62c21a799e71213467007b0bd75"
+    },
+    {
+      "path": "backend-futures-py/.gitignore",
+      "bytes": 223,
+      "sha256": "2e02ab7045adf651f543c65486c2b07c2546ab5ae6d312e1b1285d4af438cf97"
+    },
+    {
+      "path": "backend-futures-py/backfill_chart_mongo.py",
+      "bytes": 4446,
+      "sha256": "92696cf7057e3723b756e1e3753334fe96f5d2de1c71c2246a13e5412a250e04"
+    },
+    {
+      "path": "backend-futures-py/chart_mongo.py",
+      "bytes": 6829,
+      "sha256": "13512755fbdb5165c53c10b279a74314f9fcce3b973a90c3fb00ab629e37c081"
+    },
+    {
+      "path": "backend-futures-py/ef_trade_runtime.py",
+      "bytes": 8069,
+      "sha256": "a3531cec80e752141b7285a1370aa44e011bd447e7bd80c7d5a02a314fd4a6a9"
+    },
+    {
+      "path": "backend-futures-py/fetch_stock_tech.py",
+      "bytes": 17023,
+      "sha256": "168eb163e08e3060b5e6be87a9ad41b730f3ab99933d0155f7b12bc93a6f7320"
+    },
+    {
+      "path": "backend-futures-py/futures.json",
+      "bytes": 13171,
+      "sha256": "44c3ab236cd145a32c2169c0e478adb03a89971bcb12ff4c350053cde63abc88"
+    },
+    {
+      "path": "backend-futures-py/goodway_guerrilla.py",
+      "bytes": 1112,
+      "sha256": "6b16f444214baa4ad8d25adcf9e2fb241ac5ddbaa8377ecb14a3033deb4c7583"
+    },
+    {
+      "path": "backend-futures-py/h2_trade_history.py",
+      "bytes": 7665,
+      "sha256": "5ad463415cfd410d95ec1437ce749f2f99944290b069af2df5d44bda74089d55"
+    },
+    {
+      "path": "backend-futures-py/h3_entry_watch.py",
+      "bytes": 13980,
+      "sha256": "c510c5a967b345a5c85d2d4e5c85c6223df74db174c7abfb0481020ada3b71c0"
+    },
+    {
+      "path": "backend-futures-py/h3_recovery_sizing.py",
+      "bytes": 10048,
+      "sha256": "8d2d795b0802a6dead9aa27b0e4c211911f33ceed5d5a3aed2367a3ac0a7d38c"
+    },
+    {
+      "path": "backend-futures-py/h3_signal_router.py",
+      "bytes": 16969,
+      "sha256": "9d5835a3564c7bd677b2c27c91699c8377759c158c4240b271b9ddc3a87f1581"
+    },
+    {
+      "path": "backend-futures-py/h_signal.py",
+      "bytes": 7803,
+      "sha256": "d3b16fd4abe2c056a97f31d6acc5beaaa8499247e6ac56a388c34b9da8e7bc2c"
+    },
+    {
+      "path": "backend-futures-py/mongo_market_api.py",
+      "bytes": 26936,
+      "sha256": "575a700273c0542dbb9633c876433d84b01107fec1e2f46360694b4e8f8dd6b3"
+    },
+    {
+      "path": "backend-futures-py/monitor_mxf.py",
+      "bytes": 37576,
+      "sha256": "15d6426193aa50036e51f64b106cf36cb027e8492f268aedfad835101a15db2f"
+    },
+    {
+      "path": "backend-futures-py/monitor_pocket_etf.py",
+      "bytes": 8149,
+      "sha256": "0ed3a2a87ea26ce4f17772be4c7873f24fea4c0162e6c17005e38f24337a6e8b"
+    },
+    {
+      "path": "backend-futures-py/monitor_render_ping.py",
+      "bytes": 944,
+      "sha256": "56742cf8073340e9455c4b530cd9bb533f0ed39db3fcfaca1bb57eda1dcf5ff4"
+    },
+    {
+      "path": "backend-futures-py/monitor_stock_futures.py",
+      "bytes": 4631,
+      "sha256": "e3a393cea0e5eb3388b84cb638d7dee2cf0d49c9faf80685be8161f3444995fe"
+    },
+    {
+      "path": "backend-futures-py/README.md",
+      "bytes": 30214,
+      "sha256": "62038dbe5d8481635968884792711382b5d4ddaaf5eed26c35979d201c3da255"
+    },
+    {
+      "path": "backend-futures-py/requirements.txt",
+      "bytes": 1150,
+      "sha256": "d4f0ff158af7bee3c27696c6bee1bb2e98ea94896c612a88074e32a9af743843"
+    },
+    {
+      "path": "backend-futures-py/shioaji_reconnect_watchdog.py",
+      "bytes": 1621,
+      "sha256": "5ff66e7b51c318cd6258035bcd699c64d9879a091a4596f3f6a7172539958ddc"
+    },
+    {
+      "path": "backend-futures-py/shioaji_tmf_target.py",
+      "bytes": 19381,
+      "sha256": "0bf9fa97cb2472ee9c6fecf8b47ea52024e4397aeebd8904acc837922ffe6e7d"
+    },
+    {
+      "path": "backend-futures-py/STRATEGIES.md",
+      "bytes": 1909,
+      "sha256": "d30e9f2419c3b12ed626b3c5d5021f164e261bbfe2dfe89442cf5224809cbb52"
+    },
+    {
+      "path": "backend-futures-py/strategy_common.py",
+      "bytes": 6316,
+      "sha256": "c167a8f3fd51472a9a37c3555ec2edbf2bde4f66970ed2732d53fa595834fd00"
+    },
+    {
+      "path": "backend-futures-py/strategy_trade_sync.py",
+      "bytes": 14058,
+      "sha256": "1d91c69bba15d2771915673732b1791869412a45078e73956fef3c8aca46e84e"
+    },
+    {
+      "path": "backend-futures-py/telegram_signal_relay.py",
+      "bytes": 32593,
+      "sha256": "5039fcc3c752076bf5a21ffa71daaf1ea4c971f845aa7e85250b97263fe79f3d"
+    },
+    {
+      "path": "backend-futures-py/test_chart_mongo.py",
+      "bytes": 5621,
+      "sha256": "10c79fbef1503a8d95fd624df0e149655a22a59ff8c473ae974eafb58b79b1c7"
+    },
+    {
+      "path": "backend-futures-py/test_monitor_mxf_alerts.py",
+      "bytes": 3665,
+      "sha256": "ac5a6bbfe95eec2f44f9dea165ddc774c900a8f66333d25133ff661644aba294"
+    },
+    {
+      "path": "backend-futures-py/test_strategy_trade_sync.py",
+      "bytes": 8844,
+      "sha256": "19c9e092c8df6a582b0b97529a3bae796f957155517af7a81016db569cdcae6c"
+    },
+    {
+      "path": "backend-futures-py/webhook_server.py",
+      "bytes": 6531,
+      "sha256": "f0f5c02a8abff5c91c13f83035246ff7b24c2bb38cba0cabcb3540cd55141b78"
+    },
+    {
+      "path": "backend-futures-py/ef-morning-weekend-hedge-strategy/runtime/monitor.lock",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "backend-futures-py/h3-common/cancel_working.py",
+      "bytes": 3806,
+      "sha256": "82a92ae7d9d76fbfd0a0350d3806a6a3c1988becd98c3f15f6ce5d43bba88236"
+    },
+    {
+      "path": "backend-futures-py/h3-common/console_status.py",
+      "bytes": 1870,
+      "sha256": "eb164b52fffb63e0b3df165be143527e02d9a7b5f9e064a792c59ac04d67ca61"
+    },
+    {
+      "path": "backend-futures-py/h3-common/h3_signal_retry.py",
+      "bytes": 2532,
+      "sha256": "65c238010d8f35be42bcf68f5eecccbb3e9d19cf41f36f23dff240308cf56349"
+    },
+    {
+      "path": "backend-futures-py/h3-common/h_core.py",
+      "bytes": 8378,
+      "sha256": "aaf154b1394b9b1daa657962c202327aa53509fb33bd387e9da57fda9d06c5c1"
+    },
+    {
+      "path": "backend-futures-py/h3-common/README.md",
+      "bytes": 724,
+      "sha256": "5882561eb50c4ab2c583024f74062e4ae26fbd1978fab9aeba5762f8695a117a"
+    },
+    {
+      "path": "backend-futures-py/h3-common/recovery_broker.py",
+      "bytes": 5554,
+      "sha256": "2f00339fd6566f7f5dea19b56d5c73f457c6e99cf2a1eb102b6d08fdeba4a015"
+    },
+    {
+      "path": "backend-futures-py/h3-common/trade_records.py",
+      "bytes": 2297,
+      "sha256": "4e57d2d741d0fa8b9a6d67993942b509c06e62512166cf0ed8d074bad04adcb4"
+    },
+    {
+      "path": "backend-futures-py/h3-flatten-reentry-strategy/runtime/monitor.lock",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "backend-futures-py/h3-follow-add-strategy/API_KEY3.md",
+      "bytes": 4607,
+      "sha256": "518d82eb72bf960aa3ee90e0310d68dee4b7809a1c1f65aca81976130edb770f"
+    },
+    {
+      "path": "backend-futures-py/h3-follow-add-strategy/api_key3_history.py",
+      "bytes": 8175,
+      "sha256": "137c39913390c8030f962482578416dc80e10b42dc466752f887ce6a0fa58b66"
+    },
+    {
+      "path": "backend-futures-py/h3-follow-add-strategy/api_key3_monitor.py",
+      "bytes": 17900,
+      "sha256": "a61e6638afe8fc05e7b49c3e47a92115b6f04322c7ecf049c8d71982bb250ddd"
+    },
+    {
+      "path": "backend-futures-py/h3-follow-add-strategy/api_key3_peer_fills.py",
+      "bytes": 3766,
+      "sha256": "09c608812cbe13f49b6eec4130a84b8f9f4e031f12794c29de0ea6296b70043a"
+    },
+    {
+      "path": "backend-futures-py/h3-follow-add-strategy/api_key3_replay.py",
+      "bytes": 9768,
+      "sha256": "5e2e1298132e10d0c5211673b557ed82a80cfe70d2f5dc5ba06a11cdc6684d76"
+    },
+    {
+      "path": "backend-futures-py/h3-follow-add-strategy/api_key3_strategy.py",
+      "bytes": 11191,
+      "sha256": "4bde19b149e6dfa7dbb905719757c3795dcd891e831cbd4dd11fc48b6ebeb6ac"
+    },
+    {
+      "path": "backend-futures-py/h3-follow-add-strategy/api_key3_yahoo.py",
+      "bytes": 2405,
+      "sha256": "498fd688b0c199171b4de3c1bd1963bfb9baac34f8b8eca72058ea68e5c81077"
+    },
+    {
+      "path": "backend-futures-py/h3-follow-add-strategy/auto_rollover.py",
+      "bytes": 19967,
+      "sha256": "590e90655e237aadd6b1db855a5a54076b7e23af2ea82cabbb66de065ad20734"
+    },
+    {
+      "path": "backend-futures-py/h3-follow-add-strategy/auto_trade.py",
+      "bytes": 1817,
+      "sha256": "0b110a1db4362c80740edfb6d1918104d6a70c111de4dc629ecb7d9b021de85b"
+    },
+    {
+      "path": "backend-futures-py/h3-follow-add-strategy/broker.py",
+      "bytes": 13949,
+      "sha256": "364a3ab8fc2b85bd8f29fa9c3c13ac284ec2e0d84ee1306a371bec2e2f7b3bce"
+    },
+    {
+      "path": "backend-futures-py/h3-follow-add-strategy/feeds.py",
+      "bytes": 2432,
+      "sha256": "ff400eb419a854d27b754e8337292dd74cb8361c1bb7253daf73f78f87d8d705"
+    },
+    {
+      "path": "backend-futures-py/h3-follow-add-strategy/inventory.py",
+      "bytes": 3994,
+      "sha256": "110c8b9c13c5a21fd7cbf461896b67ab8301a1e311e7293158d64332aec39f70"
+    },
+    {
+      "path": "backend-futures-py/h3-follow-add-strategy/mdd_runtime.py",
+      "bytes": 5400,
+      "sha256": "3b490ea3bbd8f6649661eda5f94493fe3c790899041982f97fbcb785fb948fb9"
+    },
+    {
+      "path": "backend-futures-py/h3-follow-add-strategy/mdd_sizing.py",
+      "bytes": 9223,
+      "sha256": "afb38840b09de9d2c02cfa2926f15074b9a828ce645634f6ed020186c2c82eb8"
+    },
+    {
+      "path": "backend-futures-py/h3-follow-add-strategy/monitor_and_trade.py",
+      "bytes": 10921,
+      "sha256": "c2c321fdb5feaef1bd8fb289c4a55cbc7d56e4a67cf815ac5e66fbffc4a9b184"
+    },
+    {
+      "path": "backend-futures-py/h3-follow-add-strategy/net_positions.py",
+      "bytes": 3991,
+      "sha256": "cfa6b5caacd8d580345914430339bcb9b1fb7ee5cc23cf39ec756455ccc09990"
+    },
+    {
+      "path": "backend-futures-py/h3-follow-add-strategy/portfolio_runtime.py",
+      "bytes": 9016,
+      "sha256": "cbb8d896613ed24b3addfe3fdd079d16f55f6f1d8e3df4c995d5bf258d5863a7"
+    },
+    {
+      "path": "backend-futures-py/h3-follow-add-strategy/README.md",
+      "bytes": 9874,
+      "sha256": "8276948327d2b98e70a4fd96de9cf5f76cea782dafe137e91615232f5caefb5e"
+    },
+    {
+      "path": "backend-futures-py/h3-follow-add-strategy/reconcile.py",
+      "bytes": 10767,
+      "sha256": "361460ce23c254663dd3bc352676a2c3c6d75e7a9385de69fffba1406ecc01bf"
+    },
+    {
+      "path": "backend-futures-py/h3-follow-add-strategy/rollover.py",
+      "bytes": 9060,
+      "sha256": "fc2c343f3472139544a17fc5e3b06973d468e6ac0add709c9a8bb0ccd6323a22"
+    },
+    {
+      "path": "backend-futures-py/h3-follow-add-strategy/runtime.py",
+      "bytes": 11594,
+      "sha256": "2bdd104ee491c9b126bab0de1a0d9ac9142242d59c04ef9d8c3d060f5d9018b4"
+    },
+    {
+      "path": "backend-futures-py/h3-follow-add-strategy/shioaji.log",
+      "bytes": 24592624,
+      "sha256": "f8f81b09f66e00adee0674818aaf008c675039485dea0d8220b9e7880a853500"
+    },
+    {
+      "path": "backend-futures-py/h3-follow-add-strategy/signal_journal.py",
+      "bytes": 2162,
+      "sha256": "580bfefaeacd46a7c69c5a1ac9a7b750cab4446df68e9530a20495b9bc6ef607"
+    },
+    {
+      "path": "backend-futures-py/h3-follow-add-strategy/strategy.py",
+      "bytes": 3537,
+      "sha256": "9c0e4af1a1aafedf76e9deb73bd44cdf2fb1dbd717a0bc20f629f2896d18e8a8"
+    },
+    {
+      "path": "backend-futures-py/h3-follow-add-strategy/records/api_key/entries.csv",
+      "bytes": 10200,
+      "sha256": "d7d354d60b555d28f37df5ff52f4b30632dfeac36e7ae1eaed359c74bc759a05"
+    },
+    {
+      "path": "backend-futures-py/h3-follow-add-strategy/records/api_key/live_order_attempts.csv",
+      "bytes": 7741,
+      "sha256": "618b6cc34298889b039819d3b9af5b9489d81f8e822a6b72539a25c9f47673ee"
+    },
+    {
+      "path": "backend-futures-py/h3-follow-add-strategy/records/api_key/notifications.jsonl",
+      "bytes": 7066422,
+      "sha256": "9fcfc17d97dfc7de22e2ffd2eb8f991c957a0bb4948e0bcb07e513d2e9ebc67e"
+    },
+    {
+      "path": "backend-futures-py/h3-follow-add-strategy/records/api_key3/live_order_attempts.csv",
+      "bytes": 1304,
+      "sha256": "1141f07fc7b6ccf54c87d96c09b759cd5b7c5d2b655f0737ad542dd6d9d4fbcb"
+    },
+    {
+      "path": "backend-futures-py/h3-follow-add-strategy/records/api_key3/notifications.jsonl",
+      "bytes": 24897,
+      "sha256": "c14ca0e3d7d98aca5f8175426155ec0290068873b3fbac9ad281d8fe9e48ed3c"
+    },
+    {
+      "path": "backend-futures-py/h3-follow-add-strategy/runtime/api_key.before-common-restart-20261102.sqlite",
+      "bytes": 7393280,
+      "sha256": "009a22431e248561292a6fd82fa4fe93c19c2fa14343a9fb7ed71ef17574c47d"
+    },
+    {
+      "path": "backend-futures-py/h3-follow-add-strategy/runtime/api_key.before_auto_rollover_20261118_133614_228182.sqlite",
+      "bytes": 7950336,
+      "sha256": "818399f3b347209fe44bb695dd5c88e235b80b5a154030df940ea706202fe637"
+    },
+    {
+      "path": "backend-futures-py/h3-follow-add-strategy/runtime/api_key.before_dual_source_20261030_112640.sqlite",
+      "bytes": 7278592,
+      "sha256": "bae1035e1090695979afd1b8e522adf7eeb6079f317c8bcd311be7ae23ddff06"
+    },
+    {
+      "path": "backend-futures-py/h3-follow-add-strategy/runtime/api_key.before_inventory_sync_20261106_010640_628675.sqlite",
+      "bytes": 7905280,
+      "sha256": "8ebce4fae0077a3e9b3cd7768bbf3ee7fba0b3edac80292a588d8f43f39d9347"
+    },
+    {
+      "path": "backend-futures-py/h3-follow-add-strategy/runtime/api_key.before_loss_streak_backfill_20261105_000601_712804.sqlite",
+      "bytes": 7901184,
+      "sha256": "e27163f7e8a3361e4fbab9427d84ae853362f2933c236ffd762b57ddc98c2419"
+    },
+    {
+      "path": "backend-futures-py/h3-follow-add-strategy/runtime/api_key.before_manual_h2_20261126_040413_982106.sqlite",
+      "bytes": 7987200,
+      "sha256": "11a03e6d3a4050f10d9b67d41bfeab5370e01fcb44bd5c5a015d1ce7561fe378"
+    },
+    {
+      "path": "backend-futures-py/h3-follow-add-strategy/runtime/api_key.before_manual_h3_handoff_20261116_094845_672282.sqlite",
+      "bytes": 7942144,
+      "sha256": "78544069ec1208c452358f56d939d3d33c8dff7188fdd00bdb94fe51e7f9fef3"
+    },
+    {
+      "path": "backend-futures-py/h3-follow-add-strategy/runtime/api_key.before_manual_sync_20261028_173857.sqlite",
+      "bytes": 6995968,
+      "sha256": "8fed17b68e30b0ba674e6d985e3f7051d29d8fbff3414550d5361f7ec1c897ef"
+    },
+    {
+      "path": "backend-futures-py/h3-follow-add-strategy/runtime/api_key.before_mdd1000_20261103_213617.sqlite",
+      "bytes": 7888896,
+      "sha256": "ea5bb5a5f75a4bfc2d144e0a929d72c098c36bbfbe267f9ac4463202680548a6"
+    },
+    {
+      "path": "backend-futures-py/h3-follow-add-strategy/runtime/api_key.before_reconcile_20261020.sqlite",
+      "bytes": 36864,
+      "sha256": "4e804f9cd6e899fa692f790f3baddb533759a7d47a890a7201179a9917bc4591"
+    },
+    {
+      "path": "backend-futures-py/h3-follow-add-strategy/runtime/api_key.before_rollover_20261021_224316_194457.sqlite",
+      "bytes": 901120,
+      "sha256": "09e8aa4ab8db3d73744508290dab206697ea6ed3693ac726dda9e13be64a3398"
+    },
+    {
+      "path": "backend-futures-py/h3-follow-add-strategy/runtime/api_key.sqlite",
+      "bytes": 8073216,
+      "sha256": "8735af237d52e0a004b7d5181ab5840e63b59397f34f991a1543a0f34ef17ebb"
+    },
+    {
+      "path": "backend-futures-py/h3-follow-add-strategy/runtime/broker_evidence_20261020.json",
+      "bytes": 650,
+      "sha256": "666bb737c662a5c980a031e3fd6ba2826414789bdf119b38c463e40b6ff59af7"
+    },
+    {
+      "path": "backend-futures-py/h3-follow-add-strategy/runtime/inspect_broker.py",
+      "bytes": 1994,
+      "sha256": "8cbb55ec16caaf6af0c726faff35fbbe579365dcc4e60390871ec6a6d41d65da"
+    },
+    {
+      "path": "backend-futures-py/h3-follow-add-strategy/runtime/manual_sync_evidence_20261028_173857.json",
+      "bytes": 1284,
+      "sha256": "2ca4553cb9847864ebcb535abbbc4989793abbfcb6c7ee2c8752cbf13796f925"
+    },
+    {
+      "path": "backend-futures-py/h3-follow-add-strategy/runtime/reconcile_20261020.py",
+      "bytes": 798,
+      "sha256": "66f822e09b89564fa7dd2a473e2ef2abd84d54dc87ad38b679c1fc4366e18797"
+    },
+    {
+      "path": "backend-futures-py/h3-follow-add-strategy/runtime/api_key3/api_key3.before_h2_0959_correction.1796781850457552600.sqlite",
+      "bytes": 110592,
+      "sha256": "a41335b3604303b4919711bb5bb08290899d7b1dddac005428548ed46058fce1"
+    },
+    {
+      "path": "backend-futures-py/h3-follow-add-strategy/runtime/api_key3/api_key3.before_h2_exit_correction.1796711480404194732.sqlite",
+      "bytes": 102400,
+      "sha256": "707eceb07c7061825e3b2639844783697429c107586be18bdafd8691112cf653"
+    },
+    {
+      "path": "backend-futures-py/h3-follow-add-strategy/runtime/api_key3/api_key3.before_h3_0847_correction.1796780778181655000.sqlite",
+      "bytes": 106496,
+      "sha256": "f1dd31881d38e4e6c17390fc6b0e1547b43c3d97fa0a320e873209f7d914fc5a"
+    },
+    {
+      "path": "backend-futures-py/h3-follow-add-strategy/runtime/api_key3/api_key3.before_h3_1502_correction.1796713559535217709.sqlite",
+      "bytes": 106496,
+      "sha256": "1520bd9aa485c023c2f72a453558ebcd3a6421675ffd3fba330883d50fc7e69f"
+    },
+    {
+      "path": "backend-futures-py/h3-follow-add-strategy/runtime/api_key3/api_key3.sqlite",
+      "bytes": 131072,
+      "sha256": "3ba61351fa9f30e4201de52c49b49e44cd7a11cb3d01cf0bd269d334f7a175ff"
+    },
+    {
+      "path": "backend-futures-py/h3-follow-add-strategy/runtime/api_key3/h2.csv",
+      "bytes": 237818,
+      "sha256": "02d991cef4e5f538803c56b8b80e8a5af9b5f4de9690997c357f1d8e25743ab3"
+    },
+    {
+      "path": "backend-futures-py/h3-follow-add-strategy/runtime/api_key3/h3.csv",
+      "bytes": 178862,
+      "sha256": "32a9463d6045f22da89e48e05753997037db9fee2b7b0a664dbc7348137080d1"
+    },
+    {
+      "path": "backend-futures-py/h3-follow-add-strategy/runtime/api_key3/monitor.lock",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "backend-futures-py/h3-follow-add-strategy/runtime/api_key3/shioaji.log",
+      "bytes": 364831,
+      "sha256": "4b052adbbf0a3d0e8835355c6aacb043fa9608e74c0218f2da60f7deb6262d89"
+    },
+    {
+      "path": "backend-futures-py/h3-follow-add-strategy/runtime/api_key3/history-backfill-20261129-2143/api_key3.before-target-replay.sqlite",
+      "bytes": 57344,
+      "sha256": "9e9f19d125e782a7f8597434684aa803669c46282a4cf5eee2a043c807086030"
+    },
+    {
+      "path": "backend-futures-py/h3-follow-add-strategy/runtime/api_key3/history-backfill-20261129-2143/api_key3.before.sqlite",
+      "bytes": 57344,
+      "sha256": "3bc7e8e7cd2fac8adf95690a829c2d7cba920c5877972d5b73820f723985e998"
+    },
+    {
+      "path": "backend-futures-py/h3-follow-add-strategy/runtime/api_key3/history-backfill-20261129-2143/h2.before-target-replay.csv",
+      "bytes": 236882,
+      "sha256": "902bbe5fb4f55abebd159fff8c1a837a8354fd90bc71155cab99a75e3c18d7c0"
+    },
+    {
+      "path": "backend-futures-py/h3-follow-add-strategy/runtime/api_key3/history-backfill-20261129-2143/h2.csv",
+      "bytes": 237818,
+      "sha256": "02d991cef4e5f538803c56b8b80e8a5af9b5f4de9690997c357f1d8e25743ab3"
+    },
+    {
+      "path": "backend-futures-py/h3-follow-add-strategy/runtime/api_key3/history-backfill-20261129-2143/h3.csv",
+      "bytes": 178862,
+      "sha256": "32a9463d6045f22da89e48e05753997037db9fee2b7b0a664dbc7348137080d1"
+    },
+    {
+      "path": "backend-futures-py/h3-follow-add-strategy/runtime/api_key3/history-backfill-20261129-2143/local-csv-before/h2_trade.csv",
+      "bytes": 91724,
+      "sha256": "0f9eaca6fa3b030a8adf11dc25662af089adb1d95f264f91173bf2e8b9f3c4e7"
+    },
+    {
+      "path": "backend-futures-py/h3-follow-add-strategy/runtime/api_key3/history-backfill-20261129-2143/local-csv-before/h_trade.csv",
+      "bytes": 65011,
+      "sha256": "de3720bf64f2481b075a3b61a07e6c627fa3178a51a163412174e99b15be1d56"
+    },
+    {
+      "path": "backend-futures-py/h3-follow-add-strategy/runtime/test-tmp/tmpiby7vgvf/state.sqlite",
+      "bytes": 32768,
+      "sha256": "e98ee50dce7799a75b5d759a2245193a0c146458f4ca70a35e72c3a8cdd4ed54"
+    },
+    {
+      "path": "backend-futures-py/h3-follow-add-strategy/runtime/test-tmp/tmpthqwymbr/backup.sqlite",
+      "bytes": 28672,
+      "sha256": "fd1a179f2c4bdfb45b4cc2223f5a2e62787e73e930e88a4a99e8f73e9e1d21a3"
+    },
+    {
+      "path": "backend-futures-py/h3-follow-add-strategy/runtime/test-tmp/tmpthqwymbr/state.sqlite",
+      "bytes": 28672,
+      "sha256": "2efd773cbc8ea23171c8d09f62623388358e88d410e3bc95133d69b2348c9347"
+    },
+    {
+      "path": "backend-futures-py/h3-follow-add-strategy/tests/test_api_key3_strategy.py",
+      "bytes": 32486,
+      "sha256": "18f80e3436ebcc65f81751183b2d0190a9e79b784278cb606166ea3afddf4be0"
+    },
+    {
+      "path": "backend-futures-py/h3-follow-add-strategy/tests/test_api_key_portfolio.py",
+      "bytes": 17189,
+      "sha256": "994747f013cb4903429efd37f3bfbdf0abe4b49f0fdc0878ba9c404383c713c3"
+    },
+    {
+      "path": "backend-futures-py/h3-follow-add-strategy/tests/test_configured_unit.py",
+      "bytes": 6149,
+      "sha256": "efe2a8b9f1b200b5c821dbb5dc9bfb27efe1ee3d86a8ef8b58ca858130b6d7b0"
+    },
+    {
+      "path": "backend-futures-py/h3-follow-add-strategy/tests/test_cross_month_signal.py",
+      "bytes": 7738,
+      "sha256": "6ee36ed95f0690c345c4eff3b39427f83a0872966729e9376f7bb39b882f0942"
+    },
+    {
+      "path": "backend-futures-py/h3-follow-add-strategy/tests/test_h3_cancel.py",
+      "bytes": 10757,
+      "sha256": "74ae43b7ed28c86c764bc3513a752b2589591f1dace2cd6131409bc832e731bf"
+    },
+    {
+      "path": "backend-futures-py/h3-follow-add-strategy/tests/test_mdd_sizing.py",
+      "bytes": 14866,
+      "sha256": "eb2cf1d9fd849ef7d42019e4da92dfb03ac4ddead558becf49f2b48834aed56e"
+    },
+    {
+      "path": "backend-futures-py/h3-follow-add-strategy/tests/test_signal_flatten.py",
+      "bytes": 11510,
+      "sha256": "c0d31775066ba1d8313e0c6acfd2cd9f8ff0bc52daaa7f8857a523da21d535be"
+    },
+    {
+      "path": "backend-futures-py/h3-follow-add-strategy/tests/test_signal_retry.py",
+      "bytes": 7832,
+      "sha256": "964a7510f191682ce917984f098f0638c1a9e70caf6a3a74252bcf8c2825c037"
+    },
+    {
+      "path": "backend-futures-py/h3-profit-protection-strategy/follow_state.py",
+      "bytes": 628,
+      "sha256": "77e460d229bef39b12b9200863aba61947b1e891806b03661a755c87ff4d260f"
+    },
+    {
+      "path": "backend-futures-py/h3-profit-protection-strategy/protection_account.py",
+      "bytes": 4461,
+      "sha256": "6f2cb2b96de9c0be0927affb7ae443c236e3931b5a01083731289492c9a27f05"
+    },
+    {
+      "path": "backend-futures-py/h3-profit-protection-strategy/protection_bootstrap.py",
+      "bytes": 322,
+      "sha256": "42da6483c8a034b8222f135c4bdc86c1ee5666e66cd0e6ab6d38939d3738af6f"
+    },
+    {
+      "path": "backend-futures-py/h3-profit-protection-strategy/protection_monitor.py",
+      "bytes": 8835,
+      "sha256": "bb8a87d18938490201d77c9049bd912db54a2c4898ad1ff77c2e4a75cb26db0a"
+    },
+    {
+      "path": "backend-futures-py/h3-profit-protection-strategy/protection_policy.py",
+      "bytes": 2030,
+      "sha256": "0db8056e4fd33b5055a7c8606fea0f682a2b7e810e6038cc640e271f886bb7e2"
+    },
+    {
+      "path": "backend-futures-py/h3-profit-protection-strategy/protection_rollover.py",
+      "bytes": 5021,
+      "sha256": "c0b64f5378d649fd9546612d38c16cc7fb350e62a83f04781db4c8915c077032"
+    },
+    {
+      "path": "backend-futures-py/h3-profit-protection-strategy/protection_runtime.py",
+      "bytes": 10020,
+      "sha256": "1aceb1d8ba9b26c7a290cce6eef632e4fe82735e464f8da5f3c9f7d34d4b3c21"
+    },
+    {
+      "path": "backend-futures-py/h3-profit-protection-strategy/README.md",
+      "bytes": 6010,
+      "sha256": "b0a93abec6431033fe53138eaa2621c8e0625bbf9d547e138d6e602d7c08847c"
+    },
+    {
+      "path": "backend-futures-py/h3-profit-protection-strategy/recovery_sizing.py",
+      "bytes": 3864,
+      "sha256": "d73b250dea11e12238c64c7111b80eb780923fc2431abeb04b6a0cda5ff7cbd3"
+    },
+    {
+      "path": "backend-futures-py/h3-profit-protection-strategy/records/live/entries.csv",
+      "bytes": 9865,
+      "sha256": "dfc766a9608571cf81c57eeb6d4faa82fa848f5c1949e559397621b7a1131a38"
+    },
+    {
+      "path": "backend-futures-py/h3-profit-protection-strategy/records/live/live_order_attempts.csv",
+      "bytes": 6443,
+      "sha256": "fafd892754fa7974e7498ca2999300a853c9ebcb8dd87ad26e2003c880ab12b2"
+    },
+    {
+      "path": "backend-futures-py/h3-profit-protection-strategy/records/live/manual_reconciliation_20261110.json",
+      "bytes": 2477,
+      "sha256": "320980152702d6f32a0daced89f2b0312eb4bb2b38be899ad9190b63f8fe0dab"
+    },
+    {
+      "path": "backend-futures-py/h3-profit-protection-strategy/records/live/notifications.jsonl",
+      "bytes": 78928,
+      "sha256": "561c021c64fe66130b0cfff4e9957759620ca119786462281d1001fb79ea0497"
+    },
+    {
+      "path": "backend-futures-py/h3-profit-protection-strategy/records/simulation/notifications.jsonl",
+      "bytes": 1402,
+      "sha256": "17b9aee125f64d6afbc7ec19460798e84a3196fc28bdfb0d38d7b94bbf182522"
+    },
+    {
+      "path": "backend-futures-py/h3-profit-protection-strategy/runtime/reconcile_manual_20261110.py",
+      "bytes": 6943,
+      "sha256": "5301cb34d768f74d207910328b783a8780bdc758310aab6c95b9b820abf2a42b"
+    },
+    {
+      "path": "backend-futures-py/h3-profit-protection-strategy/runtime/reconcile_manual_flat_20261030.py",
+      "bytes": 3580,
+      "sha256": "6aa680a2cbef8b7c175704093405eec4652188254bb83dd42145a451df864706"
+    },
+    {
+      "path": "backend-futures-py/h3-profit-protection-strategy/runtime/shioaji.log",
+      "bytes": 453904,
+      "sha256": "ea80b44f9b70b7d92bf28115b260269dab9fe6062b03a42a461766d200811509"
+    },
+    {
+      "path": "backend-futures-py/h3-profit-protection-strategy/runtime/live/api_key.before_auto_rollover_20261118_133614_557842.sqlite",
+      "bytes": 163840,
+      "sha256": "df50e08b610713bbf250ce185792980804762234ebc46b2f9c0d34e7fb19aa70"
+    },
+    {
+      "path": "backend-futures-py/h3-profit-protection-strategy/runtime/live/api_key2.before_dual_source_20261030_112639.sqlite",
+      "bytes": 53248,
+      "sha256": "1f6bd17dfa69e1794479a45f48614952c6157b633d14ece50483bc279e8a87d7"
+    },
+    {
+      "path": "backend-futures-py/h3-profit-protection-strategy/runtime/live/api_key2.live.before-common-restart-20261102.sqlite",
+      "bytes": 65536,
+      "sha256": "30092578f21d724a5675d3c3faae847c523b92bedcabc30056a4ea1ff6cb84d0"
+    },
+    {
+      "path": "backend-futures-py/h3-profit-protection-strategy/runtime/live/api_key2.live.before-manual-flat-20261030T090558.sqlite",
+      "bytes": 45056,
+      "sha256": "035453c143d6b596038c2932bc0dfb8b0e2ba6ecbb75d940743a85138bef3444"
+    },
+    {
+      "path": "backend-futures-py/h3-profit-protection-strategy/runtime/live/api_key2.live.before_inventory_sync_20261106_010640_628675.sqlite",
+      "bytes": 98304,
+      "sha256": "1dca79c01b005fd3dd85ece9233281154a097a2d36d2c30db2113a15cae40829"
+    },
+    {
+      "path": "backend-futures-py/h3-profit-protection-strategy/runtime/live/api_key2.live.sqlite",
+      "bytes": 286720,
+      "sha256": "38147a0e97f0887a1750584c7c1fcf6c901d539d16c3525324dbaa67e808cd9e"
+    },
+    {
+      "path": "backend-futures-py/h3-profit-protection-strategy/runtime/live/manual-reconcile-20261110T114813/before.sqlite",
+      "bytes": 106496,
+      "sha256": "4fe378eb8c7e87d1e4bfec9a568091677240cd32b8dd397244f797f6ba388529"
+    },
+    {
+      "path": "backend-futures-py/h3-profit-protection-strategy/runtime/live/manual-reconcile-20261110T114813/entries.csv",
+      "bytes": 2962,
+      "sha256": "011fb4abc291e4d3c9b1309011cd135cfcaf9dc2a61ab7f97629c3d1023fc79f"
+    },
+    {
+      "path": "backend-futures-py/h3-profit-protection-strategy/runtime/live/manual-reconcile-20261110T114813/live_order_attempts.csv",
+      "bytes": 1667,
+      "sha256": "080f9a26664a2544b191874a92c1c0267a0b5514e3b1ab6732e8d9b1f4e021b1"
+    },
+    {
+      "path": "backend-futures-py/h3-profit-protection-strategy/runtime/live/manual-reconcile-20261112T154519Z/before.sqlite",
+      "bytes": 131072,
+      "sha256": "289a0602d5d62bde5c15c250ff4807a6084c7c7f457234cabcafe886b0d6aaf0"
+    },
+    {
+      "path": "backend-futures-py/h3-profit-protection-strategy/runtime/simulation/api_key2.simulation.sqlite",
+      "bytes": 45056,
+      "sha256": "07df75c5e0da4fb8b404935cbc5328c49f8d36a05db94503d154bd30437710e0"
+    },
+    {
+      "path": "backend-futures-py/h3-shane-use/monitor_and_trade.py",
+      "bytes": 6920,
+      "sha256": "3fb2ba916ccefeecdc8d2a4c57f0b400b95340bfdd5b87f4451f48757c48445b"
+    },
+    {
+      "path": "backend-futures-py/h3-shane-use/README.md",
+      "bytes": 2131,
+      "sha256": "36e65af92a2890ab4d52dd054d4ed3561ae9839c15431234467a8d444ddf75b5"
+    },
+    {
+      "path": "backend-futures-py/h3-shane-use/shane_account.py",
+      "bytes": 2707,
+      "sha256": "c67b2a7dec4c25c8c84d5f9364b670556ce2c6a6fdc65147765a2f5bc938836e"
+    },
+    {
+      "path": "backend-futures-py/h3-shane-use/shane_bootstrap.py",
+      "bytes": 302,
+      "sha256": "327caf9ff9cfdf32b8db950b183ed7125c850ff7eef7e280ed8cc3d342e58c3d"
+    },
+    {
+      "path": "backend-futures-py/h3-shane-use/shane_runtime.py",
+      "bytes": 2159,
+      "sha256": "a08f457032d42376adcdc3df681a3942da0e8cec7a24a3e4758c246bd4bc131b"
+    },
+    {
+      "path": "backend-futures-py/h3-shane-use/shane_status.py",
+      "bytes": 1168,
+      "sha256": "dec7e257d86ac03565d337ba3323b99a4301b44d67661d150bd4e3acb9f22177"
+    },
+    {
+      "path": "backend-futures-py/h3-shane-use/records/entries.csv",
+      "bytes": 8871,
+      "sha256": "73c7aca3efdd0d46d350e482e5bcfc848f4f6721569bd44fa7aa19a5dbb984ab"
+    },
+    {
+      "path": "backend-futures-py/h3-shane-use/records/live_order_attempts.csv",
+      "bytes": 5452,
+      "sha256": "614b062dc27c863e7bf2c7c342eab27f1082a0ab9873a6fe4fecb13d21812445"
+    },
+    {
+      "path": "backend-futures-py/h3-shane-use/records/notifications.jsonl",
+      "bytes": 47100,
+      "sha256": "381cd41767918b0ddff548b0060f925f2d8265c7b04c44fd984a9bbedf30d5ed"
+    },
+    {
+      "path": "backend-futures-py/h3-shane-use/runtime/api_key.before_auto_rollover_20261118_132500_257186.sqlite",
+      "bytes": 69632,
+      "sha256": "f3b0083d56acf8a0cbd52d6d9bfffc50430fe05b86fe2fdb181b305ee7cb77c0"
+    },
+    {
+      "path": "backend-futures-py/h3-shane-use/runtime/monitor.lock",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "backend-futures-py/h3-shane-use/runtime/shane.before_manual_inventory_sync_20261119_074908_509788_utc.sqlite",
+      "bytes": 73728,
+      "sha256": "f27345d9d5b277f23a45a8ad3f43d089d3ec62d70360e5cdb2f671bea5035b97"
+    },
+    {
+      "path": "backend-futures-py/h3-shane-use/runtime/shane.sqlite",
+      "bytes": 114688,
+      "sha256": "340ec5433b11b21ebedaa932dde756d6faebe2ac40a899735a935e26494e4147"
+    },
+    {
+      "path": "backend-futures-py/h3-shane-use/runtime/shioaji.log",
+      "bytes": 313611,
+      "sha256": "1e5f10b6e4f5aa7583f94af64a9adcf2a7491743a5a21da34969ab3ad9b2c89a"
+    },
+    {
+      "path": "backend-futures-py/h3-shane-use/tests/test_shane_account.py",
+      "bytes": 1472,
+      "sha256": "f4300bc7247cff77f3edcc18c126868702d5169fb986cdddbc1e44a743e05447"
+    },
+    {
+      "path": "backend-futures-py/h3-shane-use/tests/test_shane_runtime.py",
+      "bytes": 5180,
+      "sha256": "ba0852c8e226aa333642164ea120ca8450aa2b3c209078d6613ba546506668c8"
+    },
+    {
+      "path": "backend-futures-py/manual-recalc-backups/2026-09-22_165004/hedge_live_events.csv",
+      "bytes": 59069,
+      "sha256": "aa3882cba54902bd020207b5641ac6c19136da97d208db899deb3dd12b10c92f"
+    },
+    {
+      "path": "backend-futures-py/manual-recalc-backups/2026-09-22_165004/hedge_live_state.json",
+      "bytes": 2965,
+      "sha256": "101ae9549329d659772ded52c6998a2457625332c102f377b7ef74051f126415"
+    },
+    {
+      "path": "backend-futures-py/manual-recalc-backups/2026-09-22_165004/six_strategy_signal_events.csv",
+      "bytes": 151663,
+      "sha256": "3dfa5a5588b58a77da6793ba3152cd33fad62050271f692912141633ca79fed2"
+    },
+    {
+      "path": "backend-futures-py/manual-recalc-backups/2026-09-22_165004/strong_live_state.json",
+      "bytes": 2671,
+      "sha256": "2cb6a0777ba8d5369d14ed9ab4480312901597f3a6cfb320271e3fd65864f3bc"
+    },
+    {
+      "path": "backend-futures-py/static/indexAndFuture.json",
+      "bytes": 5031,
+      "sha256": "24401c4aab641b1f8c86cf2d263adfdab65b27d0253ae006fa5505d1675224e1"
+    },
+    {
+      "path": "backend-futures-py/static/twStock.json",
+      "bytes": 964384,
+      "sha256": "b7b5ad512e696add020e7d158f2d9dbaaa768f96c9afa8f8096973ad92b28c48"
+    },
+    {
+      "path": "backend-futures-py/telegram-relay-records/ef_position_events.csv",
+      "bytes": 263094,
+      "sha256": "af9781bcb88c532b5ec4f0d8b7ed1b1b7558029a869cee29e52bd99b72886680"
+    },
+    {
+      "path": "backend-futures-py/telegram-relay-records/h2_signal_events.jsonl",
+      "bytes": 5772,
+      "sha256": "278731114d79e53cf2a4db14532b396589ccd6b240e67f88fb78fff618398480"
+    },
+    {
+      "path": "backend-futures-py/telegram-relay-records/h2_signal_health.json",
+      "bytes": 139,
+      "sha256": "1747e34dc958056a4d245a93cd05825d5b0188f1d901008b96a6f02deee0a8a9"
+    },
+    {
+      "path": "backend-futures-py/telegram-relay-records/h2_signal_router.lock",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "backend-futures-py/telegram-relay-records/h2_signal_router.sqlite",
+      "bytes": 28672,
+      "sha256": "00f80d40f99b7564a3e3dbbdc35d3c58fddd9b62f9f13351d6571158f860213a"
+    },
+    {
+      "path": "backend-futures-py/telegram-relay-records/h2_signal_sources.jsonl",
+      "bytes": 38164,
+      "sha256": "c2c1fabbce42a91f51425d01cf81cc59f964bd090c258c5e4d5907b482bb7047"
+    },
+    {
+      "path": "backend-futures-py/telegram-relay-records/h3_signal_events.jsonl",
+      "bytes": 14718,
+      "sha256": "3342b0524bd022da0ca28a11f2bc4b0c1aaf43a00158ee918d9d519320ee57d2"
+    },
+    {
+      "path": "backend-futures-py/telegram-relay-records/h3_signal_health.json",
+      "bytes": 139,
+      "sha256": "c4bcee486da7bab784a17b9fb2e3dd73d37c7443f30e77e57db7722094a8fdac"
+    },
+    {
+      "path": "backend-futures-py/telegram-relay-records/h3_signal_router.before-restart-fix.20261101.sqlite",
+      "bytes": 20480,
+      "sha256": "560ccff98f5cb398ae8b532455e47b78e37d68d37a8d45aae08c20e92538785f"
+    },
+    {
+      "path": "backend-futures-py/telegram-relay-records/h3_signal_router.lock",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "backend-futures-py/telegram-relay-records/h3_signal_router.sqlite",
+      "bytes": 36864,
+      "sha256": "d2211f87efec1a6291f004928544b88908b05645aede7ff91afef993d1262626"
+    },
+    {
+      "path": "backend-futures-py/telegram-relay-records/h3_signal_sources.jsonl",
+      "bytes": 96063,
+      "sha256": "d18b087f8319e1e700c68279a30481ec1f0d58969bb135926aff84f46772f45a"
+    },
+    {
+      "path": "backend-futures-py/telegram-relay-records/h_position_events.csv",
+      "bytes": 9658,
+      "sha256": "82f098f8a4b810f99ec213b2337824157b6ed06c0b25e7b8a582d94b60ae0daa"
+    },
+    {
+      "path": "backend-futures-py/telegram-relay-records/strategy_trade_sync.json",
+      "bytes": 391,
+      "sha256": "de4ddd2b669c52221424830048d2e69e22ab083707745d964a1dc09bf1d8bba3"
+    },
+    {
+      "path": "backend-futures-py/telegram-relay-records/telegram_signal_events.jsonl",
+      "bytes": 1647938,
+      "sha256": "8dc16794a367fbb74853c3cf3fd98865b9a6a4234b7ffb9d7fa0ff4c54a5950d"
+    },
+    {
+      "path": "backend-futures-py/telegram-relay-runtime/confirm_h3_entry_watch.py",
+      "bytes": 2352,
+      "sha256": "ed60d3888347d7e9d37230e6e389cd0b53c860788ee32ebf982467b70a120295"
+    },
+    {
+      "path": "backend-futures-py/telegram-relay-runtime/h3_entry_watch_seed.json",
+      "bytes": 456,
+      "sha256": "dc21cb8aa06dd23f4eba3ce8b273404c550793642883d61a80ea16916a813372"
+    },
+    {
+      "path": "backend-futures-py/telegram-relay-runtime/h3_recovery_seed_v2.json",
+      "bytes": 623,
+      "sha256": "891895578a36a2616c0e3454188ab2b64ad7efbb6ca5ca3914d65344886973db"
+    },
+    {
+      "path": "backend-futures-py/tv/_doc/.gitkeep",
+      "bytes": 2,
+      "sha256": "7eb70257593da06f682a3ddda54a9d260d4fc514f645237f5ca74b08f8da61a6"
+    },
+    {
+      "path": "backend-futures-py/tv/_doc/tx_options_direction_1min.csv",
+      "bytes": 2135811,
+      "sha256": "c38b47552936d50b64fd8eb96308601b5bb851ee9b5278e728a531417f86f1c5"
+    },
+    {
+      "path": "backend-futures-py/tv_doc/goodway_opening_alert_state.json",
+      "bytes": 6235,
+      "sha256": "892044a53735ded3a555d858ecba20ca92262240cffb2b6db64e1143cb5a43b0"
+    },
+    {
+      "path": "backend-futures-py/tv_doc/h2_entry.json",
+      "bytes": 41,
+      "sha256": "5ef1a30f972098ec59e77a2b2e9d21dbbe11919a95c7c9adb200973a6f94ea30"
+    },
+    {
+      "path": "backend-futures-py/tv_doc/h2_trade.csv",
+      "bytes": 93303,
+      "sha256": "cc912530e1a26419fa8fc522f27fc88b944136ede6772a9ebca61f30e27ec8f1"
+    },
+    {
+      "path": "backend-futures-py/tv_doc/h_trade.csv",
+      "bytes": 79374,
+      "sha256": "a3dd7ad45e90e1074f95c04b8ad49e07415de15ec496b8b54ad2742617efbf9c"
+    },
+    {
+      "path": "backend-futures-py/tv_doc/mxf_value.csv",
+      "bytes": 10466498,
+      "sha256": "becc9662df638a139fc056d50babbb0adda7bb62e5310bf9a8cb71e97e9c1523"
+    },
+    {
+      "path": "backend-futures-py/tv_doc/priceUp.json",
+      "bytes": 776,
+      "sha256": "f0e9b06afc0613389c7049e5621b5959a8e3416c031e36470bc64b107e042315"
+    },
+    {
+      "path": "backend-futures-py/tv_doc/README.md",
+      "bytes": 2396,
+      "sha256": "eb88df37fbc1f55b573a6b8304554c9b4bf4cdde809b00da59b52f7ff3682a40"
+    },
+    {
+      "path": "backend-futures-py/tv_doc/six_strategy_signal_events.csv",
+      "bytes": 279045,
+      "sha256": "e5a9627fe88a014d44194c733ece685f93af6714949eef992caf273d90aa8c0c"
+    },
+    {
+      "path": "backend-futures-py/tv_doc/strategy_entry_prices.json",
+      "bytes": 2428,
+      "sha256": "90bf0a7809e98ba275c013118cafd64726e8638e230faaf0e8ed0a5e0de99be9"
+    },
+    {
+      "path": "backend-futures-py/tv_doc/webhook_data_1min.csv",
+      "bytes": 30412757,
+      "sha256": "669f2fb6aa95a6c0ab7585b9895af6291a8e3d0ec22c77d47c8ec04dbe49f6eb"
+    },
+    {
+      "path": "backend-futures-py/tv_doc/backups/h_trade.before_20261007_backfill_20261008_195242.csv",
+      "bytes": 60375,
+      "sha256": "bc885137d9954248e7d451b00670bf13f0b73ea88b35eadc0ab2f7ce56fae36a"
+    },
+    {
+      "path": "backend-futures-py/tv_doc/backups/mxf_value.backfilled.csv",
+      "bytes": 4055970,
+      "sha256": "b2bf8193e691a65474517916a2330c646ba31b3e639d9eff582e0a01a940f57c"
+    },
+    {
+      "path": "backend-heyu-node/index.js",
+      "bytes": 9387,
+      "sha256": "afad275278c701e5a2b8957a230769da0387408f9af6a4c00e24ef6cf4c59f8a"
+    },
+    {
+      "path": "backend-heyu-node/list-groups.js",
+      "bytes": 1294,
+      "sha256": "6325682d89902d98347f413962d5f030dc9c55fdb5942a4631e004dc7d74f139"
+    },
+    {
+      "path": "backend-heyu-node/mr_access.js",
+      "bytes": 1182,
+      "sha256": "ff1bb61ca08f414ade801008682b5f7092b437fc17457c1104f29f7ec51095a5"
+    },
+    {
+      "path": "backend-heyu-node/mr_review.js",
+      "bytes": 11569,
+      "sha256": "dc029ac72dbe1765db45ad85f57b6e6f35567a34dec17bb9c38b17a1a8ab9887"
+    },
+    {
+      "path": "backend-heyu-node/mr_review.test.js",
+      "bytes": 3425,
+      "sha256": "34ab45ce54158ac9a7c772423c83097d6b220877bfd686c302bc53792b875727"
+    },
+    {
+      "path": "backend-heyu-node/mr_review_core.js",
+      "bytes": 4525,
+      "sha256": "aabaa0ca40dd567963a52975245c9d0cb583cf8dad8eeeaa1ad82b2058c5d78f"
+    },
+    {
+      "path": "backend-heyu-node/package.json",
+      "bytes": 644,
+      "sha256": "8c5861ca770f28be55f224edcb0eb08ea9baa071fb60a3ae29ebcde076a184d1"
+    },
+    {
+      "path": "backend-heyu-node/pnpm-lock.yaml",
+      "bytes": 11109,
+      "sha256": "b2b9d162f176a3ced2baff9670decc9b3e7b2e8f4aa46b5fa3d19cfb98644a38"
+    },
+    {
+      "path": "backend-heyu-node/qa_dispatch.js",
+      "bytes": 6054,
+      "sha256": "c8dd45cdf71374e419806091e408c9ee61e64709d3ff01321ccc4ae060827b16"
+    },
+    {
+      "path": "backend-heyu-node/qa_dispatch.test.js",
+      "bytes": 2072,
+      "sha256": "daffcf3a790e167bcae4138072349eb1119b82dabba695c1f1d31ce45793995b"
+    },
+    {
+      "path": "backend-heyu-node/qa_dispatch_core.js",
+      "bytes": 2262,
+      "sha256": "94ea24c244b2f29b8428c203a29ccf5e0a2c11caaddf427048dfb7684f68b815"
+    },
+    {
+      "path": "backend-heyu-node/qa_issue_access.js",
+      "bytes": 4113,
+      "sha256": "17513a3ae713beeea84d3d26e0f17f980eabd2211ad3a666a03116c941e24f26"
+    },
+    {
+      "path": "backend-heyu-node/README.md",
+      "bytes": 9218,
+      "sha256": "9260aca04d372ef9a812d7039a2d235315304aa8a607c3a0f3390b141b5bbf53"
+    },
+    {
+      "path": "backend-heyu-node/reauthorize.js",
+      "bytes": 2343,
+      "sha256": "7c6acea26a38d76798c4abe9f0cfe7b3930f5e2badad934cd4bff82aa1bd3976"
+    },
+    {
+      "path": "backend-heyu-node/start-all.js",
+      "bytes": 2961,
+      "sha256": "5b05040ae08d4c403c3780427a0e0f8de68d8fd5c9ab64821edb47da84fdc2da"
+    },
+    {
+      "path": "backend-heyu-node/watcher_core.js",
+      "bytes": 5198,
+      "sha256": "fc128e11fa2c495afbac301994340c14c612103aeb03fe4006f52dad51b75a81"
+    },
+    {
+      "path": "backend-heyu-node/watcher_core.test.js",
+      "bytes": 1733,
+      "sha256": "678de485a3f448fb3528c5f526ff059ab86fee9e0b5d67ee9a0cc49211bd436c"
+    },
+    {
+      "path": "backend-heyu-node/watcher_images.js",
+      "bytes": 2072,
+      "sha256": "cf7c0f51c07a8c5ce0c19f9d3604eb89cb1fe263b83565d910277d066dabf6fd"
+    },
+    {
+      "path": "backend-heyu-node/watcher_images.test.js",
+      "bytes": 2102,
+      "sha256": "e9abbdaeba2c78bcdba8927cee12bf6893ccdbbe908fdfc66d91c695d5960975"
+    },
+    {
+      "path": "backend-heyu-node/watcher_repair.js",
+      "bytes": 4840,
+      "sha256": "ae69e4fc85f4900b9cba5bd9ccbce28140cb4dd01f7c4a0559c6d28adc854ff0"
+    },
+    {
+      "path": "backend-heyu-node/watcher_repair.test.js",
+      "bytes": 1709,
+      "sha256": "bec5402a6137bd6435bdbf6b3b554711a2bc56669ec9661d545df7c815d3271f"
+    },
+    {
+      "path": "docs/h3-dual-source-signals.md",
+      "bytes": 5392,
+      "sha256": "afff03817098323be8d62d16f8707f9e728df7d50675d3d6540ddd35011ba724"
+    },
+    {
+      "path": "docs/platform/macos.md",
+      "bytes": 863,
+      "sha256": "fab7208abc1326a0c8019ca7d89524174c8991b4d5f012c2ca5bd02d9650e443"
+    },
+    {
+      "path": "docs/platform/migration.md",
+      "bytes": 1954,
+      "sha256": "5c65e43e6622a33f3a1d97f42a511d7973faa598c801e9f4f85be053df7f02a4"
+    },
+    {
+      "path": "docs/platform/README.md",
+      "bytes": 1029,
+      "sha256": "c6821e87f524b1fe070921281617575313733397c2a93e6aade0a451bbe882fc"
+    },
+    {
+      "path": "docs/platform/windows.md",
+      "bytes": 4599,
+      "sha256": "828991780224eb345c15f63e1684168ac14e0b8a8aeab161094942b37521e05e"
+    },
+    {
+      "path": "docs/research/h3-profit-grid-20261028/README.md",
+      "bytes": 7931,
+      "sha256": "9be0eacc11ac024c5abfad261f993523710314d12d85f6708fa0a935fd6d7cdc"
+    },
+    {
+      "path": "outputs/preserved-minute-snapshots-20261212/h2_signal_events.jsonl.gz",
+      "bytes": 744,
+      "sha256": "88f057b2deda43b541cc537ed1fd7ebc63bf1255d733c038a2f780ef56862ccf"
+    },
+    {
+      "path": "outputs/preserved-minute-snapshots-20261212/h2_trade.csv.gz",
+      "bytes": 17453,
+      "sha256": "d64f15ffdd98f07ecf8411bbe120bd369acdf819b4b143975256b551e3e2694b"
+    },
+    {
+      "path": "outputs/preserved-minute-snapshots-20261212/h3_signal_events.jsonl.gz",
+      "bytes": 1263,
+      "sha256": "b88c10bd794fd0fabcdc24a705f4b70ff143070799fb8792f414e6808a7f6c83"
+    },
+    {
+      "path": "outputs/preserved-minute-snapshots-20261212/h_trade.csv.gz",
+      "bytes": 14958,
+      "sha256": "74ecab6d9306b9e5cc6a13321ab3f1a98d0f749683956780ebc43c86482e5dc9"
+    },
+    {
+      "path": "outputs/preserved-minute-snapshots-20261212/mxf_value.csv.gz",
+      "bytes": 2426310,
+      "sha256": "75070a4fc28899ce39a599cbaab4efb55cdbf577a14734ec5f5d6d881a05a4a8"
+    },
+    {
+      "path": "outputs/preserved-minute-snapshots-20261212/webhook_data_1min.csv.gz",
+      "bytes": 7459067,
+      "sha256": "b2b9d86a92f7f78b2319fabb916c5e988e2c3c2aad34c827b3aadb0c47f90de1"
+    },
+    {
+      "path": "outputs/retired_h3_capital_records_20261102/contract_candidates.json",
+      "bytes": 6699,
+      "sha256": "2aa4c1473e9816aac7653852bae8a1ad1728847e125799d7c8c6b359e6cf144c"
+    },
+    {
+      "path": "outputs/retired_h3_capital_records_20261102/diagnose-test-output.txt",
+      "bytes": 7188,
+      "sha256": "9bebc89bf0a17c3b5be9dc06d7b5272424b4ddc350cee71e7f21018ed6106517"
+    },
+    {
+      "path": "outputs/retired_h3_capital_records_20261102/diagnose.sqlite",
+      "bytes": 20480,
+      "sha256": "9e2071ddb8632a969155c7de67cdc4bcd8e6f04a842713d08e756b6dfa3ab5fc"
+    },
+    {
+      "path": "outputs/retired_h3_capital_records_20261102/diagnose_fixed_20261015_private.log",
+      "bytes": 736,
+      "sha256": "7de12043008e7dab7cbce4a8a3b8c67b6e47737960f8caee0f2586b2760164eb"
+    },
+    {
+      "path": "outputs/retired_h3_capital_records_20261102/diagnostic.json",
+      "bytes": 289,
+      "sha256": "59b1aefeec1372a74a8040592b32658c5fdc597da2142c8e9284407fd63182b4"
+    },
+    {
+      "path": "outputs/retired_h3_capital_records_20261102/inspect_inventory_20261009.py",
+      "bytes": 2460,
+      "sha256": "369b33bd7985a5596196ecf058f6857143d8471a526fef02b12e64acc3ffce7d"
+    },
+    {
+      "path": "outputs/retired_h3_capital_records_20261102/inventory-check-20261009.jsonl",
+      "bytes": 1167,
+      "sha256": "8b128630bb3a3d62ae896f5a633c09fadafb673d7c7729e56d6c840b4f1faa3c"
+    },
+    {
+      "path": "outputs/retired_h3_capital_records_20261102/live.lock",
+      "bytes": 1,
+      "sha256": "5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9"
+    },
+    {
+      "path": "outputs/retired_h3_capital_records_20261102/live.sqlite",
+      "bytes": 36864,
+      "sha256": "28abb53aec28e15356964dc600a74ac60a826e8b4b5d963d4ab468b339885c79"
+    },
+    {
+      "path": "outputs/retired_h3_capital_records_20261102/read-only-order-check-20261012.json",
+      "bytes": 792,
+      "sha256": "c8e7cb27ea59da99bf8a1af5e1311b19f838b70ff3d647a260fbfd03e2846fa4"
+    },
+    {
+      "path": "outputs/retired_h3_capital_records_20261102/read_only_check_20261015.py",
+      "bytes": 2304,
+      "sha256": "929fa453dab06e27de7d4089401fc6d876509482446b6981a3bcc163f372a1fe"
+    },
+    {
+      "path": "outputs/retired_h3_capital_records_20261102/read_only_check_20261015_private.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "outputs/retired_h3_capital_records_20261102/read_only_check_20261015_result.json",
+      "bytes": 776,
+      "sha256": "bf6ac6acf068a3123a18c6c0af27ab3388e1ab36be72247930496715ba6f017d"
+    },
+    {
+      "path": "outputs/retired_h3_capital_records_20261102/sdk-inspection.json",
+      "bytes": 10213,
+      "sha256": "e7afe8cee098de1e7ae417826a20af1345a3823afc6eba2a930e3346f567e662"
+    },
+    {
+      "path": "outputs/retired_h3_capital_records_20261102/test-buy-account2-20261005-once.sqlite",
+      "bytes": 20480,
+      "sha256": "33bf147c79e8306c0b66fd0e7758d6735852dace1f8c2cc3021e77eb1a2aebbb"
+    },
+    {
+      "path": "outputs/retired_h3_capital_records_20261102/test-buy-account2-20261005-result.json",
+      "bytes": 734,
+      "sha256": "12f60fbbb1cecd478a186cbb95a2e09d0dd3a0924f2bce79e51f44d2103a4151"
+    },
+    {
+      "path": "outputs/retired_h3_capital_records_20261102/test-buy-account2-20261005-verification.json",
+      "bytes": 788,
+      "sha256": "681ef0b1da7d63dd2fab1ef7cbfad7dcd9fb4647bc652a5b9a7b5df6b0addb1c"
+    },
+    {
+      "path": "outputs/retired_h3_capital_records_20261102/test-buy-account2-console.txt",
+      "bytes": 1138,
+      "sha256": "e5249c07ef7d3bf842987542247f9584d6863ce891d792f70974ddf458aca9f4"
+    },
+    {
+      "path": "outputs/retired_h3_capital_records_20261102/test-buy-account2-verify-console.txt",
+      "bytes": 879,
+      "sha256": "1c59fdd47d9e71a89044bf23235b6e18125ee3a33226e562754d5a7733f02571"
+    },
+    {
+      "path": "outputs/retired_h3_capital_records_20261102/test-buy-console.txt",
+      "bytes": 1672,
+      "sha256": "a54a04fa7e05ffd04f181730dc4af7c9a9d01cdcf1fa59b0a3400324a34a6bdc"
+    },
+    {
+      "path": "outputs/retired_h3_capital_records_20261102/test-buy-once.sqlite",
+      "bytes": 20480,
+      "sha256": "bc13e56f5507eba5881503785435f850ccf955e7eeac049e62c8cf42adab132d"
+    },
+    {
+      "path": "outputs/retired_h3_capital_records_20261102/test-buy-result.json",
+      "bytes": 1563,
+      "sha256": "598e44c7b599e55d2781c3164d11721d007f801ddc3e45d1db26440d6107edda"
+    },
+    {
+      "path": "outputs/retired_h3_capital_records_20261102/test-buy-verification.json",
+      "bytes": 2599,
+      "sha256": "792fe05201043442cf9756da12d29872a4b7c91449a0690c8c80abd764c75626"
+    },
+    {
+      "path": "outputs/retired_h3_capital_records_20261102/verify-test.sqlite",
+      "bytes": 20480,
+      "sha256": "3884c988ac138675223f6e99d42e1fd7e2f817d3c67210987adbc9acf58bed9d"
+    },
+    {
+      "path": "outputs/retired_h3_capital_records_20261102/windows-service-error.log",
+      "bytes": 1064,
+      "sha256": "f86ae47cffc2d7325b307431a06b8a53031a227dbdb3e53551d72ff95ce1da32"
+    },
+    {
+      "path": "outputs/retired_h3_capital_records_20261102/windows-service.json",
+      "bytes": 196,
+      "sha256": "528dfc9c0fabdfd2de00e6d82ea9d33a0718694fdddd6b9bf3778a989e0eb387"
+    },
+    {
+      "path": "outputs/retired_h3_capital_records_20261102/windows-service.log",
+      "bytes": 878,
+      "sha256": "f92dc75b25c77988b0da7b71bc3b5a8939f3d6fd74ae6fdccb668f6f3d4359fc"
+    },
+    {
+      "path": "outputs/retired_h3_kgi_records_20261102/manual-diagnose.log",
+      "bytes": 3645,
+      "sha256": "c87bbab1c19e67a7e0862b31d0c256af7274a8a9350397030303f6470f9a3bb0"
+    },
+    {
+      "path": "outputs/retired_h3_kgi_records_20261102/normal_mode_readonly.py",
+      "bytes": 1416,
+      "sha256": "4d2bd7af78d4abbe6e40ae63608e0e258c71e74b501f0de6fffe75a68db951db"
+    },
+    {
+      "path": "outputs/retired_h3_kgi_records_20261102/normal_mode_readonly_private.json",
+      "bytes": 953,
+      "sha256": "8dd3faa64d564d829141675bf9a0cefb596802af70cdc33a2d0f590d74faaf42"
+    },
+    {
+      "path": "outputs/retired_h3_kgi_records_20261102/normal_mode_readonly_private.log",
+      "bytes": 3936,
+      "sha256": "d884c8e6459c8a4d7b89ad2ddcf6fbad1625930c8d5f2451f72f9e7e5fef538d"
+    },
+    {
+      "path": "outputs/retired_h3_kgi_records_20261102/normal_mode_reconcile.py",
+      "bytes": 2018,
+      "sha256": "b293333f30b899845d00e455d0d7bababc56f98385ec2f41e10f3cac8527cce8"
+    },
+    {
+      "path": "outputs/retired_h3_kgi_records_20261102/normal_mode_reconcile_private.log",
+      "bytes": 3719,
+      "sha256": "757a2575a528b1bf2ac10789b11525951a452d1f068f9304fdabb079f40f41f5"
+    },
+    {
+      "path": "outputs/retired_h3_kgi_records_20261102/normal_mode_reconcile_result.json",
+      "bytes": 311,
+      "sha256": "d97a9edbcbbdbeac10ac6a92a5047cd33c765116d617cc4e6b1a9157ccf25f1e"
+    },
+    {
+      "path": "outputs/retired_h3_kgi_records_20261102/operator_simulation_buy_one.py",
+      "bytes": 3966,
+      "sha256": "403152db166e0554d38319419cd9ea43d3b2d37a9a5b07f3d2879c4001a5de01"
+    },
+    {
+      "path": "outputs/retired_h3_kgi_records_20261102/operator_simulation_buy_one_private.log",
+      "bytes": 1529,
+      "sha256": "9c0de0246d50b9c7fea34af600dc474c00d217c8088e1463d7d000d1f556918a"
+    },
+    {
+      "path": "outputs/retired_h3_kgi_records_20261102/operator_simulation_buy_one_result.json",
+      "bytes": 270,
+      "sha256": "a2e0f9dfb6aadac55ee4a4091b63bd94dfeb7b0cc1a6f5f01e9f7c1074570795"
+    },
+    {
+      "path": "outputs/retired_h3_kgi_records_20261102/production-6c56d677c68d827f-before-normal-mode.sqlite",
+      "bytes": 36864,
+      "sha256": "c1e0605ce569af299a6c0c05850aaf5542608067a270c2a95d0dfc736e76afcc"
+    },
+    {
+      "path": "outputs/retired_h3_kgi_records_20261102/production-6c56d677c68d827f.lock",
+      "bytes": 1,
+      "sha256": "5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9"
+    },
+    {
+      "path": "outputs/retired_h3_kgi_records_20261102/production-6c56d677c68d827f.sqlite",
+      "bytes": 40960,
+      "sha256": "dcbf8e320c8b5f20d4cd422768153ab5cbd8d0895e0540db9304c800e7c5e2cb"
+    },
+    {
+      "path": "outputs/retired_h3_kgi_records_20261102/production-readonly-diagnose-private.log",
+      "bytes": 3837,
+      "sha256": "a84c3569f2676d30a6b2394e1de2a5c5f5a5fd615d6ff7301a903a28715b5c23"
+    },
+    {
+      "path": "outputs/retired_h3_kgi_records_20261102/production-readonly-probe-private.log",
+      "bytes": 3481,
+      "sha256": "da39a16e5554a11e1463ecc6869ebb0909a01ce375ce625c7de262ca1dabae62"
+    },
+    {
+      "path": "outputs/retired_h3_kgi_records_20261102/production_public_contracts.json",
+      "bytes": 160043,
+      "sha256": "d22137d4f768996b7715138d34ad42d2285f8e716a50d298f06d23fdda916fe0"
+    },
+    {
+      "path": "outputs/retired_h3_kgi_records_20261102/production_readonly_diagnose_result.json",
+      "bytes": 284,
+      "sha256": "48540a25f15f828d4aba42f28a8388e337a098f85b558223ae803263902d4f5d"
+    },
+    {
+      "path": "outputs/retired_h3_kgi_records_20261102/production_readonly_probe.py",
+      "bytes": 2665,
+      "sha256": "6137b75a78ced6f49916a42dfad39d8cde024dec95b326305f564cd8d0ae3512"
+    },
+    {
+      "path": "outputs/retired_h3_kgi_records_20261102/production_readonly_probe_result.json",
+      "bytes": 650,
+      "sha256": "e500597496a3f6caa00fe80f1267c3714425a469c0d61233c1061dcce7b5c44e"
+    },
+    {
+      "path": "outputs/retired_h3_kgi_records_20261102/test-9173186ca4ebb72b.lock",
+      "bytes": 1,
+      "sha256": "5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9"
+    },
+    {
+      "path": "outputs/retired_h3_kgi_records_20261102/test-9173186ca4ebb72b.sqlite",
+      "bytes": 32768,
+      "sha256": "22209183868a83dbbfbf84a9898abcdf626ccdd63e96a125669e9da359c80448"
+    },
+    {
+      "path": "outputs/retired_h3_kgi_records_20261102/windows-service-error.log",
+      "bytes": 3879,
+      "sha256": "0f223bfbb6bfaf16fa9866b4ff0ce7e8259efd19fc949c456eb1e83fc3ceff3e"
+    },
+    {
+      "path": "outputs/retired_h3_kgi_records_20261102/windows-service.json",
+      "bytes": 194,
+      "sha256": "eec025ce4999c84b106db28c14fad1f75cee8e016d9c7171c402737a5af345e8"
+    },
+    {
+      "path": "outputs/retired_h3_kgi_records_20261102/windows-service.log",
+      "bytes": 3630,
+      "sha256": "6fbee381e08bd3b583eb6b6a66dc755953f3e260913841a32f5a58e33008b80c"
+    },
+    {
+      "path": "outputs/retired_h3_kgi_records_20261102/production-6c56d677c68d827f-sdk/errMsg.ini",
+      "bytes": 38657,
+      "sha256": "0e855976d90f8c154f5efc8449fa7ffeffd468c723673c1674bb54c52b7ca44e"
+    },
+    {
+      "path": "outputs/retired_h3_kgi_records_20261102/test-9173186ca4ebb72b-sdk/errMsg.ini",
+      "bytes": 38698,
+      "sha256": "e29cc29dcc9cf784f3b029709aa73a3612b454dc595c13548adbc6fbc1fd26a6"
+    },
+    {
+      "path": "outputs/ut_guerrilla_20261102/latest_signals_10m.csv",
+      "bytes": 1026,
+      "sha256": "497a8568a2a91c4bb61bb74fa7fab733e40473435d01672750c7615ec3455aca"
+    },
+    {
+      "path": "outputs/ut_guerrilla_20261102/latest_signals_15m.csv",
+      "bytes": 650,
+      "sha256": "a524384549132b858e6eda32622f918788b7f63da255b3346ca17bf1400c2fc2"
+    },
+    {
+      "path": "outputs/ut_guerrilla_20261102/latest_signals_1m.csv",
+      "bytes": 10344,
+      "sha256": "62a17bce262090d17de328835fca2860b88bfba321b2efbe5e025e26408caa01"
+    },
+    {
+      "path": "outputs/ut_guerrilla_20261102/latest_signals_2m.csv",
+      "bytes": 5166,
+      "sha256": "35d2a9ab00d927411015b107117179409fe93a2fff1454a49efa700aad02c7e1"
+    },
+    {
+      "path": "outputs/ut_guerrilla_20261102/latest_signals_3m.csv",
+      "bytes": 3379,
+      "sha256": "d27ed71212846dedd1075b135ba263bea86eb4e767c0e7bc92d368563e628edc"
+    },
+    {
+      "path": "outputs/ut_guerrilla_20261102/latest_signals_5m.csv",
+      "bytes": 2061,
+      "sha256": "5771d2a7d4a58ff9d269f3d5a09ad16b4468368c8f6af08bfb5c8e03668b4dee"
+    },
+    {
+      "path": "outputs/ut_guerrilla_20261102/mxf_value.csv.gz",
+      "bytes": 2023091,
+      "sha256": "e1a29493fba2106232a999e0e268b825bb4216c6f36701d9df2c2ceffaebc423"
+    },
+    {
+      "path": "outputs/ut_guerrilla_20261102/tv_signal_guerrilla_audit.csv",
+      "bytes": 14226,
+      "sha256": "ce1c7c7a520a5c09cfdacf642463dbe4a523a573a0ab587845fee8ae3ecbcba4"
+    },
+    {
+      "path": "outputs/ut_guerrilla_20261102/tv_verification_results.json",
+      "bytes": 11881,
+      "sha256": "a4b4b999a2f909f7b3d7d9e9292348265015fa260329203b8250009dc948c8f6"
+    },
+    {
+      "path": "outputs/ut_guerrilla_20261102/tv_verified_blocks.json",
+      "bytes": 5000,
+      "sha256": "fbbee2667905fb50a9875f2d454c1a1e82338186804b8e9d77d0497cdd9d0944"
+    },
+    {
+      "path": "outputs/ut_guerrilla_20261102/webhook_data_1min.csv.gz",
+      "bytes": 6404188,
+      "sha256": "8014ee4c8b67b79cefc9b74174dc02520ff71d7d30b9c65db88d0040d26569c9"
+    },
+    {
+      "path": "outputs/ut_guerrilla_20261102_today/mxf_value.csv.gz",
+      "bytes": 2023627,
+      "sha256": "8c83ab01362b4a3bcc6e52c44177e3dc5f2b6f3a32307dcdaad36de36074f741"
+    },
+    {
+      "path": "outputs/ut_guerrilla_20261102_today/today_signal_candidates.csv",
+      "bytes": 20458,
+      "sha256": "435d22c6262ddd0c29f0dfb2288c26cc1dad316047150711da652a46da713819"
+    },
+    {
+      "path": "outputs/ut_guerrilla_20261102_today/tv_observed.json",
+      "bytes": 1224,
+      "sha256": "e14037cde0be36088dd795df2447f11c31658482a060e76406e5e45271c158e0"
+    },
+    {
+      "path": "outputs/ut_guerrilla_20261102_today/webhook_data_1min.csv.gz",
+      "bytes": 6405740,
+      "sha256": "38768f8ee243f83a67495e3fcaa3ec85badfe81c7d5a0ac5aeaed0f107e9002c"
+    },
+    {
+      "path": "scripts/backfill_h3_history.py",
+      "bytes": 9282,
+      "sha256": "ec452d265f2b2e62bda6c5667bf34ca6559509a31fe6e16c7ba4f599cd678fdf"
+    },
+    {
+      "path": "scripts/build-institutional-report.sh",
+      "bytes": 527,
+      "sha256": "7ced5dd5c9aeee85c618b0068843ee8fe7c60c272bc42cf7a75c78fce1276a44"
+    },
+    {
+      "path": "scripts/etf_daily_report.py",
+      "bytes": 62100,
+      "sha256": "de9b9dd766e5221115334ec27c356c5c3551cad38349f224fa616de6ac87f8ea"
+    },
+    {
+      "path": "scripts/run-services-docker.sh",
+      "bytes": 2042,
+      "sha256": "95907d581a59bfa6bd9758b8feec61c32f8d221fcef6704d56797e07b1915165"
+    },
+    {
+      "path": "scripts/test_etf_daily_report.py",
+      "bytes": 4125,
+      "sha256": "8a0ab555d47116dcbbeecbd192ea1eae957e7c50b7cb61fb98e4669cda670ec5"
+    },
+    {
+      "path": "scripts/data/tw_strategy_sectors.json",
+      "bytes": 1043,
+      "sha256": "57d48cf8fafdb0805ca21663424782493530e2977d01e360fb61b13395ca5fed"
+    },
+    {
+      "path": "scripts/macos/start-services.sh",
+      "bytes": 2017,
+      "sha256": "d9c59adcaca1c743fab6c2c2788d41ac16bb9c049dab2963b6cf8d1f0d2dc243"
+    },
+    {
+      "path": "scripts/macos/start-trade-services.sh",
+      "bytes": 948,
+      "sha256": "f855f296c2365c574dc7eab84e7337a110da8cd98a3f9f45bde0ceddc4ba7202"
+    },
+    {
+      "path": "scripts/shared/initialize_telegram_session.py",
+      "bytes": 2722,
+      "sha256": "7db6a1dad1afc3c69ce40d54de43d103981e34537d4178483389e6e84a6617d8"
+    },
+    {
+      "path": "scripts/windows/frontend-service.ps1",
+      "bytes": 5647,
+      "sha256": "80a402e169b56ce2c8867745387fa3d76ad10d11694b071cdf74cc32e20dde5d"
+    },
+    {
+      "path": "scripts/windows/initialize-telegram-relay-session.ps1",
+      "bytes": 2192,
+      "sha256": "98e91abd1875e33a4a664f8210a1f9f7e4f20572a409abcd7145ae1dba133f6d"
+    },
+    {
+      "path": "scripts/windows/start-services.ps1",
+      "bytes": 11865,
+      "sha256": "d7dd5eaad04243bd768d1cd81e8289e2227d4f3cc629a1f4ef740687399d8749"
+    },
+    {
+      "path": "scripts/windows/stop-services.ps1",
+      "bytes": 1589,
+      "sha256": "3b570783a71dec1e7b497bffd2883d19db8b2897875f9e12435e88c7f37a456e"
+    },
+    {
+      "path": "scripts/windows/watch-service.ps1",
+      "bytes": 1063,
+      "sha256": "1bb7bbd9e8acb77339c26c147c5c78a36dbe1dee4c4eb178eda0fc6259297f52"
+    },
+    {
+      "path": "scripts/windows/tests/test-frontend-service.ps1",
+      "bytes": 3758,
+      "sha256": "79bbefb1afeaf4971a874d96c68cf8a59c4ebc5933e0ad25301d1b3070accf24"
+    },
+    {
+      "path": "scripts/windows/tests/test-service-launchers.ps1",
+      "bytes": 7429,
+      "sha256": "8a27e5849283097a9d67aeeacf1566be370a6c7490893ac02abf62f985f39c32"
+    },
+    {
+      "path": "shioaji-demo/auto_trade.py",
+      "bytes": 5437,
+      "sha256": "8ce05f9a53dd76e9257d703720575f8aaae22358f701a3abd765bfa776295ace"
+    },
+    {
+      "path": "shioaji-demo/monitor_and_trade.py",
+      "bytes": 3675,
+      "sha256": "7e4f07b88ee91757840051240e1a484dd6001acc4102109311d9725e0cb9fbe6"
+    },
+    {
+      "path": "shioaji-demo/README.md",
+      "bytes": 4236,
+      "sha256": "ca7cbd0542679e4cbbd8e3515516fa3a343511b6eea1fd6bd57c750c3bccad97"
+    },
+    {
+      "path": "tx-trading-system/.gitignore",
+      "bytes": 36,
+      "sha256": "44b67c63653dcfe3c843702530879148f42cb0ce582de70e703c1169ad38254a"
+    },
+    {
+      "path": "tx-trading-system/index.html",
+      "bytes": 1490,
+      "sha256": "fd96411a380df378644a2c3161b761ae982fa5aa108b08344944d714f51bcce3"
+    },
+    {
+      "path": "tx-trading-system/package-lock.json",
+      "bytes": 45753,
+      "sha256": "d4a6d77dac035fa9b7d699f0dee1e7cb5d8b9ff1be89b8afe957f6bf6a3e8527"
+    },
+    {
+      "path": "tx-trading-system/package.json",
+      "bytes": 567,
+      "sha256": "cd1c9333653e02388d742661fa2d5a1d6413b16db572d33748efe74753bcf6fd"
+    },
+    {
+      "path": "tx-trading-system/README.md",
+      "bytes": 10635,
+      "sha256": "75ebf6bc66b13c5597d5ee00a930b266b287a3e9e9a64a12ed339fa39e12146d"
+    },
+    {
+      "path": "tx-trading-system/vercel.json",
+      "bytes": 222,
+      "sha256": "06f2892553b848618924d4d35193f24908af53497103b4131c4f39dcef1a48f6"
+    },
+    {
+      "path": "tx-trading-system/.runtime/chip-visibility-preview.png",
+      "bytes": 74579,
+      "sha256": "bec5d1abe09bc7907bf65a3d62bc096dda066e5c28a264120d60856f9746a283"
+    },
+    {
+      "path": "tx-trading-system/.runtime/dark-mode-preview.png",
+      "bytes": 49632,
+      "sha256": "d3bf2fa6aba7bdcfb26243398c16c8ca311da15315e8fb37ebb56ed0381a29fc"
+    },
+    {
+      "path": "tx-trading-system/.runtime/dependencies.sha256",
+      "bytes": 66,
+      "sha256": "97c249a851bbf7fb2f0968574eb861d69c40894c33d9c540ef2853e7b543d47b"
+    },
+    {
+      "path": "tx-trading-system/.runtime/ma960-white-bands-preview.png",
+      "bytes": 124441,
+      "sha256": "efe4b1b18b6ab7fedbda92aa21a7c53710a9698cf39e12649c76e499f4f2a036"
+    },
+    {
+      "path": "tx-trading-system/.runtime/service.json",
+      "bytes": 85,
+      "sha256": "5c6dde57eff92764d9d18847ee20b5f458643d738e203ba2a75dc638a481f58a"
+    },
+    {
+      "path": "tx-trading-system/.runtime/stderr.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "tx-trading-system/.runtime/stdout.log",
+      "bytes": 42,
+      "sha256": "ef2ac890041eb45c3171ff648776c1c00a17dfd7152d4fca86c0f58daed8349d"
+    },
+    {
+      "path": "tx-trading-system/api/chart-signals.js",
+      "bytes": 1078,
+      "sha256": "fb019d169d28c9b0eb87bba3a2180381e4691555a611a58a97da1f131c9c9084"
+    },
+    {
+      "path": "tx-trading-system/api/health.js",
+      "bytes": 257,
+      "sha256": "a863ffc080db1f8a29f53c6e5eff3f6f8065f1b9163eb543c32eef6e83e0de8f"
+    },
+    {
+      "path": "tx-trading-system/api/market.js",
+      "bytes": 1127,
+      "sha256": "6a16988673b6646034f8893721436d82ef2df24a91d990e2d412587711ca4d1a"
+    },
+    {
+      "path": "tx-trading-system/api/strategies.js",
+      "bytes": 833,
+      "sha256": "cd1fad60852069363a821b48bbbe011136b49b3f7aecbb00f1ca1c71d5d42e2f"
+    },
+    {
+      "path": "tx-trading-system/dist/index.html",
+      "bytes": 1589,
+      "sha256": "effc81909f9b0dc45a249afd968ab8020bd5e17af1abdada56196dbe871a6fd3"
+    },
+    {
+      "path": "tx-trading-system/dist/logo.png",
+      "bytes": 278001,
+      "sha256": "92f78d511c4771d1be44e3ac49b93dc02475d3a1b6f46d774e070968d01e4360"
+    },
+    {
+      "path": "tx-trading-system/dist/assets/index-CIGj6p-J.css",
+      "bytes": 17602,
+      "sha256": "a7cd7679d9fa109fad18be48deeb1eac8b2faf8ee9ccc633d3a3495418245899"
+    },
+    {
+      "path": "tx-trading-system/dist/assets/index-DPdVlRtQ.js",
+      "bytes": 472612,
+      "sha256": "94c10ca5098482c76338e65d9b070040c83b725efedb44e831689b7bcd6ad3b5"
+    },
+    {
+      "path": "tx-trading-system/dist/assets/StrategyBoard-BBTYt2oA.js",
+      "bytes": 11107,
+      "sha256": "c89f1195b49a3138b3e190165cd6cc02168284e0df9218d84f68125d7d6bbb68"
+    },
+    {
+      "path": "tx-trading-system/dist/assets/StrategyBoard-CecKNyBs.css",
+      "bytes": 9912,
+      "sha256": "0a7322b5cd194531eec23ba56d91ad97316993b5ed5799f03718f0ebb12c6b2b"
+    },
+    {
+      "path": "tx-trading-system/public/logo.png",
+      "bytes": 278001,
+      "sha256": "92f78d511c4771d1be44e3ac49b93dc02475d3a1b6f46d774e070968d01e4360"
+    },
+    {
+      "path": "tx-trading-system/server/api-request.mjs",
+      "bytes": 613,
+      "sha256": "887e65fc0d23e89e28a17475e6b7434a420b1b664f2be634ff869b49f6b54814"
+    },
+    {
+      "path": "tx-trading-system/server/api-request.test.mjs",
+      "bytes": 4972,
+      "sha256": "489fbea5fda462d9bd868cc5675de6b855b90ef68d3bfd93bdbf906bf463a603"
+    },
+    {
+      "path": "tx-trading-system/server/chart-range.test.mjs",
+      "bytes": 1412,
+      "sha256": "3a2e79c21ab6beb6201613727e578ddc6ae93f75dba7ffcc516c7edda9f89c97"
+    },
+    {
+      "path": "tx-trading-system/server/chart-signals.mjs",
+      "bytes": 720,
+      "sha256": "8ca86968b71e40c671ed40d508c5f55a5ccee8c612d58c3b71ff369093488c9f"
+    },
+    {
+      "path": "tx-trading-system/server/chart-signals.test.mjs",
+      "bytes": 1349,
+      "sha256": "4e188adf1b1a45571617da8f8ed6bdd117c02901c79ebe3a611ed24a0693a98b"
+    },
+    {
+      "path": "tx-trading-system/server/data.mjs",
+      "bytes": 4876,
+      "sha256": "85d875883a459e31798245ab15436fb6488df49bacbbe1da797dc348524c93b2"
+    },
+    {
+      "path": "tx-trading-system/server/data.test.mjs",
+      "bytes": 4263,
+      "sha256": "617a42677c78d24fd429c867a810a2c062d0ce2816615524142015386d1da9bf"
+    },
+    {
+      "path": "tx-trading-system/server/index.mjs",
+      "bytes": 4027,
+      "sha256": "0ece9c303494b74494fe3530c3e46c6454e061ef3d39cf9d7f0ba064eb02edfa"
+    },
+    {
+      "path": "tx-trading-system/server/mongo-data.mjs",
+      "bytes": 6624,
+      "sha256": "2f8e542d0cdd9c99761997c23bd1faec31a580b5d43446d169696ebdf74981c9"
+    },
+    {
+      "path": "tx-trading-system/server/position-points.mjs",
+      "bytes": 1108,
+      "sha256": "17d4729c52e0199c34b49f862b9e61903d7c9202e3729fdd38161b477334ee5a"
+    },
+    {
+      "path": "tx-trading-system/server/position-points.test.mjs",
+      "bytes": 1277,
+      "sha256": "94a8f103303dc4acdbad3b6935cf44e904aa4c566050453b613d8c0291a654c6"
+    },
+    {
+      "path": "tx-trading-system/server/public-delay.mjs",
+      "bytes": 979,
+      "sha256": "cf414ffc85ce12a49ecce0b62f13505b571bc64624ec138839afca9c8a4c29a1"
+    },
+    {
+      "path": "tx-trading-system/server/public-delay.test.mjs",
+      "bytes": 1008,
+      "sha256": "cc8b9409cd1c69adb8069963af38fbf9190c63786803a73256e00b3e961ebbff"
+    },
+    {
+      "path": "tx-trading-system/server/strategies.mjs",
+      "bytes": 3212,
+      "sha256": "a57deef5741de9557f6928184493cbd586e4b78d7702804e780e376bd26ed530"
+    },
+    {
+      "path": "tx-trading-system/server/strategies.test.mjs",
+      "bytes": 2000,
+      "sha256": "1d9a2e233c3442d4050957078f9122c9de921900c6ae4545878f07a4f7ad271f"
+    },
+    {
+      "path": "tx-trading-system/server/strategy-cache.mjs",
+      "bytes": 709,
+      "sha256": "7f2513f51a6db6b48dd3bd1ff1c7527c810d8b88ce66bbc6af6737e61e633dff"
+    },
+    {
+      "path": "tx-trading-system/server/strategy-cache.test.mjs",
+      "bytes": 1134,
+      "sha256": "a8836d294d3a3de3a9d98c06e2c374f89ceeaef01fd761f9f56509090dd85833"
+    },
+    {
+      "path": "tx-trading-system/src/chart-range.mjs",
+      "bytes": 1095,
+      "sha256": "3dfd921e39dde93eb260e3d33af218018c9fc0be885444ea7ef6cff844cc2b5f"
+    },
+    {
+      "path": "tx-trading-system/src/LoadingState.jsx",
+      "bytes": 359,
+      "sha256": "558651847333a1f61a83698722eb2fa5c3e77d89db02cbc42ba3d3e2e15456b0"
+    },
+    {
+      "path": "tx-trading-system/src/main.jsx",
+      "bytes": 28263,
+      "sha256": "91410f006519c585caf6d36d80f6a256e7fb58892649e2fe01eb8bdb10c1a1b0"
+    },
+    {
+      "path": "tx-trading-system/src/relative-time.mjs",
+      "bytes": 841,
+      "sha256": "da809ba307f9553fcfd333665e2770de08b3e4e8e42314bb196f2abc2185cff7"
+    },
+    {
+      "path": "tx-trading-system/src/relative-time.test.mjs",
+      "bytes": 741,
+      "sha256": "1bfd0dde830e560009179310bc2fc85f5ec36b7798baad2b80bfa2400638b094"
+    },
+    {
+      "path": "tx-trading-system/src/strategies.css",
+      "bytes": 11316,
+      "sha256": "ef1aeb842b8c158c7aaac96f1a4fa058043651871faf4566f5021f50fb3ced0b"
+    },
+    {
+      "path": "tx-trading-system/src/strategy-markers.mjs",
+      "bytes": 1728,
+      "sha256": "b37287c0a559b39532b60c8f649265fd71e18ba0540d4e64b0d0c26bf7682249"
+    },
+    {
+      "path": "tx-trading-system/src/strategy-markers.test.mjs",
+      "bytes": 2216,
+      "sha256": "d5162c6882d62b41ab1ce65270446a0ec9a430c190b1e49e8b0855eeb50296ba"
+    },
+    {
+      "path": "tx-trading-system/src/strategy-request.mjs",
+      "bytes": 436,
+      "sha256": "75286f8a1523556b2c1659f29ec941097dd73da6aa5c6bbe81413b737958d5e3"
+    },
+    {
+      "path": "tx-trading-system/src/StrategyBoard.jsx",
+      "bytes": 11862,
+      "sha256": "2c6f2c390d95776d90cda1687d367558d8340e7061a6fc7008a1afe9e9990f4c"
+    },
+    {
+      "path": "tx-trading-system/src/styles.css",
+      "bytes": 20344,
+      "sha256": "48693138ce6db6dd899c3752a30d79769d04d573fb0f67e4b3ed3b73a1649f80"
+    }
+  ],
+  "presence_only": [
+    ".env",
+    "backend-futures-py/.env",
+    "backend-futures-py/Sinopac.pfx",
+    "backend-futures-py/h3-shane-use/.env",
+    "backend-futures-py/h3-shane-use/.env.example",
+    "backend-futures-py/h3-shane-use/Sinopac_shane.pfx",
+    "backend-futures-py/telegram-relay-runtime/session_h_ef_relay.session"
+  ],
+  "snapshots": [
+    {
+      "path": "outputs/preserved-minute-snapshots-20261212/h2_signal_events.jsonl.gz",
+      "bytes": 744,
+      "sha256": "88f057b2deda43b541cc537ed1fd7ebc63bf1255d733c038a2f780ef56862ccf",
+      "raw_sha256": "278731114d79e53cf2a4db14532b396589ccd6b240e67f88fb78fff618398480",
+      "raw_bytes": 5772
+    },
+    {
+      "path": "outputs/preserved-minute-snapshots-20261212/h2_trade.csv.gz",
+      "bytes": 17453,
+      "sha256": "d64f15ffdd98f07ecf8411bbe120bd369acdf819b4b143975256b551e3e2694b",
+      "raw_sha256": "cc912530e1a26419fa8fc522f27fc88b944136ede6772a9ebca61f30e27ec8f1",
+      "raw_bytes": 93303
+    },
+    {
+      "path": "outputs/preserved-minute-snapshots-20261212/h3_signal_events.jsonl.gz",
+      "bytes": 1263,
+      "sha256": "b88c10bd794fd0fabcdc24a705f4b70ff143070799fb8792f414e6808a7f6c83",
+      "raw_sha256": "3342b0524bd022da0ca28a11f2bc4b0c1aaf43a00158ee918d9d519320ee57d2",
+      "raw_bytes": 14718
+    },
+    {
+      "path": "outputs/preserved-minute-snapshots-20261212/h_trade.csv.gz",
+      "bytes": 14958,
+      "sha256": "74ecab6d9306b9e5cc6a13321ab3f1a98d0f749683956780ebc43c86482e5dc9",
+      "raw_sha256": "a3dd7ad45e90e1074f95c04b8ad49e07415de15ec496b8b54ad2742617efbf9c",
+      "raw_bytes": 79374
+    },
+    {
+      "path": "outputs/preserved-minute-snapshots-20261212/mxf_value.csv.gz",
+      "bytes": 2426310,
+      "sha256": "75070a4fc28899ce39a599cbaab4efb55cdbf577a14734ec5f5d6d881a05a4a8",
+      "raw_sha256": "becc9662df638a139fc056d50babbb0adda7bb62e5310bf9a8cb71e97e9c1523",
+      "raw_bytes": 10466498
+    },
+    {
+      "path": "outputs/preserved-minute-snapshots-20261212/webhook_data_1min.csv.gz",
+      "bytes": 7459067,
+      "sha256": "b2b9d86a92f7f78b2319fabb916c5e988e2c3c2aad34c827b3aadb0c47f90de1",
+      "raw_sha256": "669f2fb6aa95a6c0ab7585b9895af6291a8e3d0ec22c77d47c8ec04dbe49f6eb",
+      "raw_bytes": 30412757
+    }
+  ],
+  "original_snapshot_members": [
+    {
+      "archive": "outputs/cleanup-audit-20261212/lunch-research-before-rollback-20261212-202009.zip",
+      "member": "docs/research/b-cost12-20261212/h2_signal_events.jsonl.gz",
+      "sha256": "88f057b2deda43b541cc537ed1fd7ebc63bf1255d733c038a2f780ef56862ccf"
+    },
+    {
+      "archive": "outputs/cleanup-audit-20261212/lunch-research-before-rollback-20261212-202009.zip",
+      "member": "docs/research/b-cost12-20261212/h2_trade.csv.gz",
+      "sha256": "d64f15ffdd98f07ecf8411bbe120bd369acdf819b4b143975256b551e3e2694b"
+    },
+    {
+      "archive": "outputs/cleanup-audit-20261212/lunch-research-before-rollback-20261212-202009.zip",
+      "member": "docs/research/b-cost12-20261212/h3_signal_events.jsonl.gz",
+      "sha256": "b88c10bd794fd0fabcdc24a705f4b70ff143070799fb8792f414e6808a7f6c83"
+    },
+    {
+      "archive": "outputs/cleanup-audit-20261212/lunch-research-before-rollback-20261212-202009.zip",
+      "member": "docs/research/b-cost12-20261212/h_trade.csv.gz",
+      "sha256": "74ecab6d9306b9e5cc6a13321ab3f1a98d0f749683956780ebc43c86482e5dc9"
+    },
+    {
+      "archive": "outputs/cleanup-audit-20261212/lunch-research-before-rollback-20261212-202009.zip",
+      "member": "docs/research/b-cost12-20261212/mxf_value.csv.gz",
+      "sha256": "75070a4fc28899ce39a599cbaab4efb55cdbf577a14734ec5f5d6d881a05a4a8"
+    },
+    {
+      "archive": "outputs/cleanup-audit-20261212/lunch-research-before-rollback-20261212-202009.zip",
+      "member": "docs/research/b-cost12-20261212/webhook_data_1min.csv.gz",
+      "sha256": "b2b9d86a92f7f78b2319fabb916c5e988e2c3c2aad34c827b3aadb0c47f90de1"
+    },
+    {
+      "archive": "outputs/cleanup-audit-20261212/lunch-research-before-rollback-20261212-202009.zip",
+      "member": "docs/research/b-cost12-combined-20261212/h2_signal_events.jsonl.gz",
+      "sha256": "88f057b2deda43b541cc537ed1fd7ebc63bf1255d733c038a2f780ef56862ccf"
+    },
+    {
+      "archive": "outputs/cleanup-audit-20261212/lunch-research-before-rollback-20261212-202009.zip",
+      "member": "docs/research/b-cost12-combined-20261212/h2_trade.csv.gz",
+      "sha256": "d64f15ffdd98f07ecf8411bbe120bd369acdf819b4b143975256b551e3e2694b"
+    },
+    {
+      "archive": "outputs/cleanup-audit-20261212/lunch-research-before-rollback-20261212-202009.zip",
+      "member": "docs/research/b-cost12-combined-20261212/h3_signal_events.jsonl.gz",
+      "sha256": "b88c10bd794fd0fabcdc24a705f4b70ff143070799fb8792f414e6808a7f6c83"
+    },
+    {
+      "archive": "outputs/cleanup-audit-20261212/lunch-research-before-rollback-20261212-202009.zip",
+      "member": "docs/research/b-cost12-combined-20261212/h_trade.csv.gz",
+      "sha256": "74ecab6d9306b9e5cc6a13321ab3f1a98d0f749683956780ebc43c86482e5dc9"
+    },
+    {
+      "archive": "outputs/cleanup-audit-20261212/lunch-research-before-rollback-20261212-202009.zip",
+      "member": "docs/research/b-cost12-combined-20261212/mxf_value.csv.gz",
+      "sha256": "75070a4fc28899ce39a599cbaab4efb55cdbf577a14734ec5f5d6d881a05a4a8"
+    },
+    {
+      "archive": "outputs/cleanup-audit-20261212/lunch-research-before-rollback-20261212-202009.zip",
+      "member": "docs/research/b-cost12-combined-20261212/webhook_data_1min.csv.gz",
+      "sha256": "b2b9d86a92f7f78b2319fabb916c5e988e2c3c2aad34c827b3aadb0c47f90de1"
+    },
+    {
+      "archive": "outputs/cleanup-audit-20261212/lunch-research-before-rollback-20261212-202009.zip",
+      "member": "docs/research/cost5-monthly-20261212/h2_signal_events.jsonl.gz",
+      "sha256": "88f057b2deda43b541cc537ed1fd7ebc63bf1255d733c038a2f780ef56862ccf"
+    },
+    {
+      "archive": "outputs/cleanup-audit-20261212/lunch-research-before-rollback-20261212-202009.zip",
+      "member": "docs/research/cost5-monthly-20261212/h2_trade.csv.gz",
+      "sha256": "d64f15ffdd98f07ecf8411bbe120bd369acdf819b4b143975256b551e3e2694b"
+    },
+    {
+      "archive": "outputs/cleanup-audit-20261212/lunch-research-before-rollback-20261212-202009.zip",
+      "member": "docs/research/cost5-monthly-20261212/h3_signal_events.jsonl.gz",
+      "sha256": "b88c10bd794fd0fabcdc24a705f4b70ff143070799fb8792f414e6808a7f6c83"
+    },
+    {
+      "archive": "outputs/cleanup-audit-20261212/lunch-research-before-rollback-20261212-202009.zip",
+      "member": "docs/research/cost5-monthly-20261212/h_trade.csv.gz",
+      "sha256": "74ecab6d9306b9e5cc6a13321ab3f1a98d0f749683956780ebc43c86482e5dc9"
+    },
+    {
+      "archive": "outputs/cleanup-audit-20261212/lunch-research-before-rollback-20261212-202009.zip",
+      "member": "docs/research/cost5-monthly-20261212/mxf_value.csv.gz",
+      "sha256": "75070a4fc28899ce39a599cbaab4efb55cdbf577a14734ec5f5d6d881a05a4a8"
+    },
+    {
+      "archive": "outputs/cleanup-audit-20261212/lunch-research-before-rollback-20261212-202009.zip",
+      "member": "docs/research/cost5-monthly-20261212/webhook_data_1min.csv.gz",
+      "sha256": "b2b9d86a92f7f78b2319fabb916c5e988e2c3c2aad34c827b3aadb0c47f90de1"
+    },
+    {
+      "archive": "outputs/cleanup-audit-20261212/lunch-research-before-rollback-20261212-202009.zip",
+      "member": "docs/research/daily-200-selective-20261212/h2_signal_events.jsonl.gz",
+      "sha256": "88f057b2deda43b541cc537ed1fd7ebc63bf1255d733c038a2f780ef56862ccf"
+    },
+    {
+      "archive": "outputs/cleanup-audit-20261212/lunch-research-before-rollback-20261212-202009.zip",
+      "member": "docs/research/daily-200-selective-20261212/h2_trade.csv.gz",
+      "sha256": "d64f15ffdd98f07ecf8411bbe120bd369acdf819b4b143975256b551e3e2694b"
+    },
+    {
+      "archive": "outputs/cleanup-audit-20261212/lunch-research-before-rollback-20261212-202009.zip",
+      "member": "docs/research/daily-200-selective-20261212/h3_signal_events.jsonl.gz",
+      "sha256": "b88c10bd794fd0fabcdc24a705f4b70ff143070799fb8792f414e6808a7f6c83"
+    },
+    {
+      "archive": "outputs/cleanup-audit-20261212/lunch-research-before-rollback-20261212-202009.zip",
+      "member": "docs/research/daily-200-selective-20261212/h_trade.csv.gz",
+      "sha256": "74ecab6d9306b9e5cc6a13321ab3f1a98d0f749683956780ebc43c86482e5dc9"
+    },
+    {
+      "archive": "outputs/cleanup-audit-20261212/lunch-research-before-rollback-20261212-202009.zip",
+      "member": "docs/research/daily-200-selective-20261212/mxf_value.csv.gz",
+      "sha256": "75070a4fc28899ce39a599cbaab4efb55cdbf577a14734ec5f5d6d881a05a4a8"
+    },
+    {
+      "archive": "outputs/cleanup-audit-20261212/lunch-research-before-rollback-20261212-202009.zip",
+      "member": "docs/research/daily-200-selective-20261212/webhook_data_1min.csv.gz",
+      "sha256": "b2b9d86a92f7f78b2319fabb916c5e988e2c3c2aad34c827b3aadb0c47f90de1"
+    },
+    {
+      "archive": "outputs/cleanup-audit-20261212/lunch-research-before-rollback-20261212-202009.zip",
+      "member": "docs/research/daily-lunch-1000-20261212/h2_signal_events.jsonl.gz",
+      "sha256": "88f057b2deda43b541cc537ed1fd7ebc63bf1255d733c038a2f780ef56862ccf"
+    },
+    {
+      "archive": "outputs/cleanup-audit-20261212/lunch-research-before-rollback-20261212-202009.zip",
+      "member": "docs/research/daily-lunch-1000-20261212/h2_trade.csv.gz",
+      "sha256": "d64f15ffdd98f07ecf8411bbe120bd369acdf819b4b143975256b551e3e2694b"
+    },
+    {
+      "archive": "outputs/cleanup-audit-20261212/lunch-research-before-rollback-20261212-202009.zip",
+      "member": "docs/research/daily-lunch-1000-20261212/h3_signal_events.jsonl.gz",
+      "sha256": "b88c10bd794fd0fabcdc24a705f4b70ff143070799fb8792f414e6808a7f6c83"
+    },
+    {
+      "archive": "outputs/cleanup-audit-20261212/lunch-research-before-rollback-20261212-202009.zip",
+      "member": "docs/research/daily-lunch-1000-20261212/h_trade.csv.gz",
+      "sha256": "74ecab6d9306b9e5cc6a13321ab3f1a98d0f749683956780ebc43c86482e5dc9"
+    },
+    {
+      "archive": "outputs/cleanup-audit-20261212/lunch-research-before-rollback-20261212-202009.zip",
+      "member": "docs/research/daily-lunch-1000-20261212/mxf_value.csv.gz",
+      "sha256": "75070a4fc28899ce39a599cbaab4efb55cdbf577a14734ec5f5d6d881a05a4a8"
+    },
+    {
+      "archive": "outputs/cleanup-audit-20261212/lunch-research-before-rollback-20261212-202009.zip",
+      "member": "docs/research/daily-lunch-1000-20261212/webhook_data_1min.csv.gz",
+      "sha256": "b2b9d86a92f7f78b2319fabb916c5e988e2c3c2aad34c827b3aadb0c47f90de1"
+    },
+    {
+      "archive": "outputs/cleanup-audit-20261212/lunch-research-before-rollback-20261212-202009.zip",
+      "member": "docs/research/short-cycle-20261212/h2_signal_events.jsonl.gz",
+      "sha256": "88f057b2deda43b541cc537ed1fd7ebc63bf1255d733c038a2f780ef56862ccf"
+    },
+    {
+      "archive": "outputs/cleanup-audit-20261212/lunch-research-before-rollback-20261212-202009.zip",
+      "member": "docs/research/short-cycle-20261212/h2_trade.csv.gz",
+      "sha256": "d64f15ffdd98f07ecf8411bbe120bd369acdf819b4b143975256b551e3e2694b"
+    },
+    {
+      "archive": "outputs/cleanup-audit-20261212/lunch-research-before-rollback-20261212-202009.zip",
+      "member": "docs/research/short-cycle-20261212/h3_signal_events.jsonl.gz",
+      "sha256": "b88c10bd794fd0fabcdc24a705f4b70ff143070799fb8792f414e6808a7f6c83"
+    },
+    {
+      "archive": "outputs/cleanup-audit-20261212/lunch-research-before-rollback-20261212-202009.zip",
+      "member": "docs/research/short-cycle-20261212/h_trade.csv.gz",
+      "sha256": "74ecab6d9306b9e5cc6a13321ab3f1a98d0f749683956780ebc43c86482e5dc9"
+    },
+    {
+      "archive": "outputs/cleanup-audit-20261212/lunch-research-before-rollback-20261212-202009.zip",
+      "member": "docs/research/short-cycle-20261212/mxf_value.csv.gz",
+      "sha256": "75070a4fc28899ce39a599cbaab4efb55cdbf577a14734ec5f5d6d881a05a4a8"
+    },
+    {
+      "archive": "outputs/cleanup-audit-20261212/lunch-research-before-rollback-20261212-202009.zip",
+      "member": "docs/research/short-cycle-20261212/webhook_data_1min.csv.gz",
+      "sha256": "b2b9d86a92f7f78b2319fabb916c5e988e2c3c2aad34c827b3aadb0c47f90de1"
+    }
+  ],
+  "head_before": "2aa2c9a170ab353b1de8e0b8058da871d56871ca",
+  "staged_diff_sha256": "9d3daafae95c3aedac3bdad980cf37b3ecdffa8b88e8d4b87fbe188f2e226d7f",
+  "tracked_changes_before": [
+    "backend-futures-py/tv_doc/h_trade.csv"
+  ],
+  "empty_directory_candidates": [
+    "scripts/__pycache__",
+    "outputs/cleanup-audit-20261212"
+  ]
+}

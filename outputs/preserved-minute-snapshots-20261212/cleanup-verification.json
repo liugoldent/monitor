@@ -1,0 +1,14 @@
+{
+  "removed_files": 35,
+  "removed_bytes": 62931146,
+  "protected_files": 382,
+  "missing_preserved_files": [],
+  "unexpected_content_changes": [],
+  "append_only": [],
+  "remaining_selected_files": [],
+  "snapshots_preserved": 6,
+  "all_36_original_snapshot_copies_accounted_for": true,
+  "head_unchanged": true,
+  "staged_changes_unchanged": true,
+  "estimated_net_freed_bytes": 52916508
+}
