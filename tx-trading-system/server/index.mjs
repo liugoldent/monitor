@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadMongoMarket, loadMongoStrategies, loadMongoChartSignals } from './mongo-data.mjs';
-import { cachedHStrategyData, cachedStrategyData } from './strategy-cache.mjs';
+import { cachedHStrategyData } from './strategy-cache.mjs';
 import { requestsImmediateStrategies } from './api-request.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -37,7 +37,8 @@ const server = http.createServer(async (req, res) => {
       if (url.pathname !== '/api/market') { res.writeHead(404); res.end(JSON.stringify({ error: '找不到 API' })); return; }
       const date = url.searchParams.get('date');
       const history = url.searchParams.get('history') === '1';
-      res.end(JSON.stringify(await cachedStrategyData(`market:${date ?? 'latest'}:${history ? '1' : '0'}`, () => loadMongoMarket(date, history))));
+      const immediately = requestsImmediateStrategies(url);
+      res.end(JSON.stringify(await cachedHStrategyData(`market:${date ?? 'latest'}:${history ? '1' : '0'}`, immediately, () => loadMongoMarket(date, history, immediately))));
     } catch (error) {
       console.error(error.message);
       res.writeHead(error instanceof RangeError ? 400 : 500);

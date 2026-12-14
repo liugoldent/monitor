@@ -29,7 +29,7 @@ localStorage.setItem('immediately', 'true');
 location.reload();
 ```
 
-行情圖表和策略看板會標示「H2 延遲 30 分鐘 · H3 VIP 即時」，每 30 秒讀取 MongoDB 的最新 H3 資料。任何知道此設定的人都可開啟。即時請求使用 `immediately=true` 查詢參數，回應不進入快取。停用時執行 `localStorage.removeItem('immediately')` 並重新整理。
+行情圖表和策略看板會標示「H2 延遲 30 分鐘 · H3 VIP 即時」，每 30 秒更新。修改設定後請重新整理頁面。圖表的重新讀取按鈕會同步更新行情與策略。歷史 K 線補載仍使用公開快取。任何知道此設定的人都可開啟。即時請求使用 `immediately=true` 查詢參數，回應不進入快取。停用時執行 `localStorage.removeItem('immediately')` 並重新整理。
 
 也已整合到專案根目錄的 Windows 啟停工具：雙擊 `C:\Users\USER\Desktop\monitor\run-windows-services.cmd` 會隨原有服務安裝所需套件、建置並在背景啟動前端；雙擊 `stop-windows-services.cmd` 會一起停止。啟動後開啟 http://127.0.0.1:5173 。啟動器會記錄前端 PID、建立時間與絕對執行路徑，停止時只關閉驗證為本專案的程序。記錄與輸出位於 `.runtime/service.json`、`.runtime/stdout.log`、`.runtime/stderr.log`（不加入 Git）。若先前用 `npm run dev` 手動啟動，請先在該終端機按 Ctrl+C 釋放 5173，避免和背景服務衝突。原有 `-NoPull` / `-NoBuild` 參數仍可用；`-NoBuild` 需要已安裝套件及已產生的 dist。
 
