@@ -7,7 +7,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import Mock, patch
 
-from l_simulation import HEADER, LEVELS, LSimulation
+from l_simulation import EntryStats, HEADER, LEVELS, LSimulation
 
 
 class PaperTests(unittest.TestCase):
@@ -110,6 +110,46 @@ class PaperTests(unittest.TestCase):
         self.poll(4)
         self.assertEqual(len(self.rows(500)), 1)
         self.assertEqual(len(self.messages), 1)
+
+    def test_entry_status_per_level_batch_and_restart(self):
+        for minute, value, price in [(1, 2500, 40000), (3, -2500, 39900), (5, 2500, 41300)]:
+            self.signal(minute, value)
+            self.bar(minute + 1, price)
+        self.poll(7)
+        self.assertIn("連輸 0 筆｜回撤 0 點", self.messages[0])
+        self.assertIn("連輸 1 筆｜回撤 100 點", self.messages[3])
+        self.assertIn("等待下單", self.messages[3])
+        self.assertIn("連輸 2 筆｜回撤 1,500 點（15,000 元）", self.messages[6])
+        self.assertIn("等待下單", self.messages[6])
+        for message in self.messages[7:9]:
+            self.assertIn("開始跟單", message)
+        self.signal(8, -2500)
+        self.bar(9, 41350)
+        self.poll(10)
+        self.assertIn("連輸 0 筆｜回撤 1,450 點", self.messages[-1])
+        self.assertIn("持續跟單", self.messages[-1])
+        self.signal(11, 2500)
+        self.bar(12, 39900)
+        self.poll(13)
+        self.assertIn("回撤歸零，停止跟單，等待下單", self.messages[-1])
+
+    def test_l500_requires_both_then_follows_until_peak(self):
+        stats = EntryStats(500)
+        for _ in range(7):
+            stats.close(-1000)
+        self.assertFalse(stats.following)
+        stats.close(7000)
+        for _ in range(6):
+            stats.close(-3300)
+        stats.close(-200)
+        self.assertEqual(stats.status, "開始跟單")
+        stats.close(0)
+        self.assertEqual(stats.losses, 0)
+        self.assertTrue(stats.following)
+        stats.close(20001)
+        self.assertFalse(stats.following)
+        stats.close(-20000)
+        self.assertEqual(stats.status, "等待下單")
 
     def test_bootstrap_from_existing_csv_silent_history(self):
         with TemporaryDirectory() as tmp:

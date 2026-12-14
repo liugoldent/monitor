@@ -4,6 +4,7 @@ import json
 import math
 import os
 from bisect import bisect_right
+from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 
@@ -11,6 +12,51 @@ from pathlib import Path
 LEVELS = (500, 1800, 2300)
 HEADER = "timestamp,action,side,price,pnl,quantity"
 WEBHOOK = "DISCORD_L_STRATEGY_WEBHOOK_URL"
+POINT_VALUE = 10
+# Per-level (consecutive losses, drawdown in points). Never infer from signal levels.
+ENTRY_LIMITS = {500: (7, 2000), 1800: (2, 1500), 2300: (2, 1500)}
+
+
+@dataclass
+class EntryStats:
+    level: int
+    losses: int = 0
+    drawdown: int = 0  # Realized gross TWD below peak, including starting equity.
+    following: bool = False
+    status: str = "等待下單"
+
+    def close(self, pnl):
+        self.losses = self.losses + 1 if pnl < 0 else 0
+        self.drawdown = max(0, self.drawdown - pnl)
+
+        losses, dd = ENTRY_LIMITS[self.level]
+        if self.following:
+            self.following = self.drawdown > 0
+            self.status = "持續跟單" if self.following else "回撤歸零，停止跟單，等待下單"
+        elif self.losses >= losses and self.drawdown >= dd * POINT_VALUE:
+            self.following = True
+            self.status = "開始跟單"
+        else:
+            self.status = "等待下單"
+
+    def summary(self):
+        points = self.drawdown / POINT_VALUE
+        current = (f"連輸 {self.losses} 筆｜回撤 {points:,.0f} 點"
+                   f"（{self.drawdown:,} 元）")
+        losses, dd = ENTRY_LIMITS[self.level]
+        return (f"{current}\n啟動門檻：連輸 ≥ {losses} 筆且回撤 ≥ {dd:,} 點"
+                f"\n本次：{self.status}（僅模擬）"
+                + ("｜跟到回撤歸零" if self.following else ""))
+
+    @classmethod
+    def history(cls, path, level):
+        stats = cls(level)
+        if path.exists():
+            with path.open(encoding="utf-8-sig", newline="") as f:
+                for row in csv.DictReader(f):
+                    if row["action"] == "exiting":
+                        stats.close(int(row["pnl"]))
+        return stats
 
 
 def _replace(path, data):
@@ -152,21 +198,27 @@ class LSimulation:
                 # Multiple crosses before the same tradable open net to one target.
                 targets[times[i], n] = (signal, side, value)
         data["pending"] = waiting
+        stats = {}
         for (at, n), (signal, side, value) in sorted(targets.items()):
             last, old, entry = positions[n]
             if last >= at or old == side:
                 continue
             price = prices[at]
+            # Earlier fills in this batch have not reached the CSV yet.
+            if n not in stats:
+                stats[n] = EntryStats.history(self._path(n), n)
             rows = ""
             pnl_line = ""
             if old:
-                pnl = (price - entry) * (10 if old == "bull" else -10)
+                pnl = (price - entry) * (1 if old == "bull" else -1) * POINT_VALUE
+                stats[n].close(pnl)
                 rows = f"{at},exiting,{old},{price},{pnl},1\r\n"
                 pnl_line = f"\n前筆平倉損益 {pnl:+,} 元（未扣成本）"
             rows += f"{at},enter,{side},{price},,1\r\n"
             direction = "多" if side == "bull" else "空"
             message = (f"【L{n} 模擬交易】{'反手' if old else '進場'}做{direction} 1 口"
-                       f"\n游擊 {value:g}｜訊號 {signal}\n模擬成交 {price}｜{at}{pnl_line}")
+                       f"\n游擊 {value:g}｜訊號 {signal}\n模擬成交 {price}｜{at}{pnl_line}"
+                       f"\n{stats[n].summary()}")
             data["writes"].append([n, at, rows, message if at >= data["since"] else ""])
             positions[n] = (at, side, price)
 
