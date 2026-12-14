@@ -17,7 +17,7 @@ Compose 沿用 `h3-flatten-reentry-strategy` 服務名，已改接新策略；�
 ## H3 Discord 游擊策略通知
 
 `telegram_signal_relay.py` 在可信 H3 bot 的原訊號後附上目前游擊策略規則，送至既有
-`DISCORD_H_TRADE_WEBHOOK_URL`。附註僅確認訊號接收，不代表交易服務已啟動、已成交或
+`DISCORD_SIX_STRATEGY_WEBHOOK_URL`，與 H2、EF 共用。附註僅確認訊號接收，不代表交易服務已啟動、已成交或
 當下已符合加口條件。實際進場口數由 API_KEY 策略成交通知確認。
 Relay啟動通知也只確認轉送服務，交易策略另行查倉及通知啟動。
 

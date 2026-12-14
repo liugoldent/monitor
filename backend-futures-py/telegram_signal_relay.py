@@ -59,8 +59,7 @@ SESSION_PATH = Path(
 )
 TZ = ZoneInfo("Asia/Taipei")
 
-H_WEBHOOK_ENV = "DISCORD_H_TRADE_WEBHOOK_URL"
-EF_WEBHOOK_ENV = "DISCORD_SIX_STRATEGY_WEBHOOK_URL"
+RELAY_WEBHOOK_ENV = "DISCORD_SIX_STRATEGY_WEBHOOK_URL"
 EF_POSITION_PATTERN = re.compile(
     r"《策略》\s*(?P<strategy>[A-Za-z0-9]+)\s*"
     r"《倉位》\s*(?P<old>[+-]?\d+(?:\.\d+)?)\s*->\s*"
@@ -632,6 +631,8 @@ def send_discord_notice(
         except requests.RequestException as exc:
             # Never include webhook URLs in logs or exception output.
             last_error = f"{type(exc).__name__}: Discord delivery failed"
+            if exc.response is not None:
+                last_error += f" (HTTP {exc.response.status_code})"
             if attempt < DISCORD_MAX_ATTEMPTS:
                 time.sleep(attempt)
     return False, f"{last_error} after {DISCORD_MAX_ATTEMPTS} attempts"
@@ -666,10 +667,10 @@ def send_startup_notifications() -> None:
     content = (
         "✅【服務啟動｜Telegram H/EF Relay】\n"
         f"時間：{started_at}\n"
-        "接收路由：EF\n"
+        "接收路由：H3、H2、EF\n"
         "模式：接收、記錄並轉送，不下單；Relay啟動不代表API_KEY交易策略已啟動。"
     )
-    delivered, detail = send_discord_notice(WEBHOOKS["ef"], content)
+    delivered, detail = send_discord_notice(RELAY_WEBHOOK_URL, content)
     append_event(
         {
             "received_at": _now_text(),
@@ -685,17 +686,14 @@ def send_startup_notifications() -> None:
 load_env_file()
 API_ID = int(require_env("API_ID"))
 API_HASH = require_env("API_HASH")
-WEBHOOKS = {
-    "h": require_env(H_WEBHOOK_ENV),
-    "ef": require_env(EF_WEBHOOK_ENV),
-}
+RELAY_WEBHOOK_URL = require_env(RELAY_WEBHOOK_ENV)
 
 
 async def relay_to_discord(base_record: dict[str, Any], content: str) -> None:
     route = base_record["route"]
     delivered, detail = await asyncio.to_thread(
         send_to_discord,
-        WEBHOOKS["ef" if route == "h2" else route],
+        RELAY_WEBHOOK_URL,
         route,
         content,
     )
@@ -816,7 +814,7 @@ async def relay_main() -> None:
     print(f"H position events: {H_POSITION_EVENT_PATH}")
     print(f"EF position events: {EF_POSITION_EVENT_PATH}")
     print(f"本機 Signal.log: {CONSULTANT_SIGNAL_LOG_PATH}")
-    print(f"H -> {H_WEBHOOK_ENV}; EF -> {EF_WEBHOOK_ENV}")
+    print(f"H3/H2/EF -> {RELAY_WEBHOOK_ENV}")
     print("策略計算與券商下單：停用")
     startup_notifications_sent = os.getenv("TELEGRAM_RELAY_SKIP_STARTUP_NOTICE") == "1"
     watcher = asyncio.create_task(monitor_consultant_signal_log())

@@ -71,8 +71,7 @@ Windows 一鍵腳本會先停止先前的 EF 與 legacy 整合容器，再啟動
 前三個服務繼續維持核心資料，EF 策略停用不影響 EF 原始訊號記錄：
 
 ```text
-Telethon H  訊號 -> DISCORD_H_TRADE_WEBHOOK_URL
-Telethon EF 訊號 -> DISCORD_SIX_STRATEGY_WEBHOOK_URL
+Telethon H3、H2、EF 訊號 -> DISCORD_SIX_STRATEGY_WEBHOOK_URL
 EF 訊號 -> backend-futures-py/tv_doc/six_strategy_signal_events.csv
 H 進出場 -> backend-futures-py/tv_doc/h_trade.csv
 H 原始部位事件 -> backend-futures-py/telegram-relay-records/h_position_events.csv
