@@ -13,6 +13,7 @@ from zoneinfo import ZoneInfo
 from pymongo import MongoClient
 from goodway_guerrilla import fetch_goodway_history
 from chart_mongo import mirror_row
+from l_simulation import LSimulation, WEBHOOK as L_WEBHOOK_ENV
 
 DISCORD_MXF_ALERT_WEBHOOK_ENV = "DISCORD_MXF_ALERT_WEBHOOK_URL"
 DISCORD_MXF_VALUE_WEBHOOK_ENV = "DISCORD_MXF_VALUE_WEBHOOK_URL"
@@ -925,7 +926,17 @@ def sleep_until_next_minute() -> None:
     time.sleep(sleep_seconds)
 
 
+def notify_l_entry(message: str) -> None:
+    # Never fall back to another strategy's channel.
+    url = require_env(L_WEBHOOK_ENV).strip()
+    response = requests.post(url, json={"content": message}, timeout=5)
+    response.raise_for_status()
+
+
 def main() -> None:
+    simulation = LSimulation(CSV_PATH.parent, notify_l_entry)
+    print(f"L500/L1800/L2300 模擬交易｜Discord {'已設定' if os.getenv(L_WEBHOOK_ENV, '').strip() else '未設定'}",
+          flush=True)
     while True:
         now = datetime.now(TZ)
         try:
@@ -951,6 +962,11 @@ def main() -> None:
                 print(f"❌ 打 API 或寫入失敗: {exc}")
             poll_goodway_indicators(datetime.now(TZ))
         MXF_VALUE_GUERRILLA_ALERTS.flush()
+        # A delayed price can arrive after market close, or during a failed MXF poll.
+        try:
+            simulation.poll(datetime.now(TZ))
+        except Exception as exc:
+            print(f"L 模擬交易待重試：{type(exc).__name__}", flush=True)
         sleep_until_next_minute()
 
 

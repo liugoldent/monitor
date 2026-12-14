@@ -11,6 +11,18 @@ with patch.dict(os.environ, {'MONGO_URI': 'mongodb://localhost'}):
 
 
 class GuerrillaAlertTests(unittest.TestCase):
+    def test_l_notifications_use_only_dedicated_webhook(self):
+        url = "https://example.invalid/L"
+        with patch.dict(os.environ, {monitor.L_WEBHOOK_ENV: url}), patch.object(
+                monitor.requests, "post") as post:
+            monitor.notify_l_entry("L500 模擬交易")
+            post.assert_called_once_with(url, json={"content": "L500 模擬交易"}, timeout=5)
+            post.return_value.raise_for_status.assert_called_once()
+            del os.environ[monitor.L_WEBHOOK_ENV]
+            with self.assertRaises(RuntimeError):
+                monitor.notify_l_entry("no fallback")
+            self.assertEqual(post.call_count, 1)
+
     def setUp(self):
         directory = Path(self.enterContext(TemporaryDirectory()))
         self.h3 = directory / 'h_trade.csv'

@@ -8,6 +8,9 @@
 ```text
 h_trade.csv
 h2_trade.csv
+l500_trade.csv
+l1800_trade.csv
+l2300_trade.csv
 mxf_value.csv
 priceUp.json
 webhook_data_1min.csv
@@ -23,6 +26,14 @@ README.md
 `h2_trade.csv` 儲存 H2 單口策略的逐筆進出場，欄位與 `h_trade.csv` 相同。`pnl` 是已平倉單口毛損益（台幣，每點 10 元）。歷史取自 TradingView 匯出，後續由 Telegram relay 按可信 H2 訊號更新，取收到訊號當時已收到的 `MXF1!` 一分鐘收盤價，K 棒時間距訊號最多 120 秒。反手同時記平倉和新進場，重複方向只保留訊號原始紀錄。缺少可用行情時，保留原始訊號並在 relay 啟動或收到下一筆 H2 訊號時重試。
 
 `h2_trade.csv` 由 Git 追蹤，新部署可直接沿用已提交的交易歷史。若需重建，可使用已有的原始訊號及行情。需要更早的歷史時，應另外匯入已配對的 TradingView 交易。
+
+## L 游擊模擬交易
+
+`monitor_mxf.py` 從 `mxf_value.csv` 的 `mtx_bvav` 分別判讀 500、1800、2300。嚴格上穿正門檻做多，下破負門檻做空，等於門檻時等待。各自維持一口，方向相同不重複進場。僅記錄模擬進出場，不執行加碼或下單。
+
+採訊號分鐘之後第一根可用 `MXF1!` 一分鐘棒的開盤價。收到行情後才寫入，缺價等下一輪。多次轉向對應同一個開盤價時只採最後方向。反手同時記錄 exiting 與 enter，單口毛損益每點 10 元。原始匯入歷史在長資料缺口前有模擬平倉，日後即時更新不會因缺價自行平倉。
+
+每次新進場或反手寫入後，透過 `DISCORD_L_STRATEGY_WEBHOOK_URL` 發一則模擬通知。首次初始化不推送舊成交。讀取進度、待補價訊號與待重試通知保存在 `strategy_state/l_simulation.json`。通知失敗會重試，若 Discord 已收件但回應逾時，可能重複通知。
 
 ## strategy_state：策略狀態
 
