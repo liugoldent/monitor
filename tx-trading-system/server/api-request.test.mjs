@@ -107,3 +107,37 @@ test('only H3 uses latest trades in VIP mode and H-series responses omit entry p
   assert.deepEqual(publicBoard.body.hPositions, { h2: olderPosition, h3: olderPosition });
   assert.doesNotMatch(JSON.stringify(publicBoard.body), /"floatingPoints"/);
 });
+
+test('live market bypasses cached rows and discovers a new trading date', async t => {
+  const env = process.env;
+  process.env = { ...env, MONGO_URI: 'mongodb://localhost' };
+  t.after(() => { process.env = env; });
+  let date = '2026-12-11';
+  let reads = 0;
+  t.mock.method(MongoClient.prototype, 'db', () => ({
+    collection() {
+      return {
+        distinct: async () => [date],
+        find() {
+          reads++;
+          return { sort() { return this; }, limit() { return this; }, toArray: async () => [] };
+        },
+      };
+    },
+  }));
+  const read = async url => {
+    const res = response();
+    await market({ method: 'GET', url }, res);
+    assert.equal(res.statusCode, 200);
+    return res;
+  };
+  await read('/api/market');
+  date = '2026-12-14';
+  for (let i = 0; i < 2; i++) {
+    const live = await read('/api/market?immediately=true');
+    assert.equal(live.headers['Cache-Control'], 'private, no-store');
+    assert.equal(live.body.date, date);
+  }
+  assert.equal((await read('/api/market')).body.date, '2026-12-11');
+  assert.equal(reads, 6);
+});

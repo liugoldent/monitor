@@ -37,19 +37,19 @@ async function loadLatestHPositions(databaseHandle, { delayedUntil, h3Until }) {
   return { h2: latestTradePosition(latestH2[0]), h3: latestTradePosition(latestH3[0]) };
 }
 
-async function availableDates(candles) {
-  if (datesCache && Date.now() - datesCache.at < 30000) return datesCache.values;
+async function availableDates(candles, immediately) {
+  if (!immediately && datesCache && Date.now() - datesCache.at < 30000) return datesCache.values;
   const values = (await candles.distinct('date')).filter(value => /^\d{4}-\d{2}-\d{2}$/.test(value)).sort().reverse();
   datesCache = { at: Date.now(), values };
   return values;
 }
 
-export async function loadMongoMarket(requestedDate, history = false) {
+export async function loadMongoMarket(requestedDate, history = false, immediately = false) {
   if (requestedDate && !/^\d{4}-\d{2}-\d{2}$/.test(requestedDate)) throw new RangeError('日期格式錯誤');
   const databaseHandle = await db();
   const candlesCollection = databaseHandle.collection('candles_1m');
   const chipsCollection = databaseHandle.collection('chips_1m');
-  const dates = await availableDates(candlesCollection);
+  const dates = await availableDates(candlesCollection, immediately);
   const date = requestedDate || dates[0] || '';
   const query = history ? { date: { $lte: date } } : { date };
   const [candleDocuments, chipDocuments] = await Promise.all([

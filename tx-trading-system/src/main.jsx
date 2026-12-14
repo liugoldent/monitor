@@ -7,7 +7,7 @@ import './styles.css';
 import LoadingState from './LoadingState.jsx';
 import { isAtLatest, reconcileRange } from './chart-range.mjs';
 import { buildStrategyMarkers } from './strategy-markers.mjs';
-import { fetchStrategyData } from './strategy-request.mjs';
+import { fetchStrategyData, isImmediate } from './strategy-request.mjs';
 import { relativeTime } from './relative-time.mjs';
 
 const StrategyBoard = lazy(() => import('./StrategyBoard.jsx'));
@@ -152,20 +152,27 @@ function App() {
   const chartRef = useRef(null);
   const board = useRef(null);
   useEffect(() => { const timer = setInterval(() => setNow(Date.now()), 30000); return () => clearInterval(timer); }, []);
+  const [immediately] = useState(isImmediate);
+  const [refresh, setRefresh] = useState(0);
+  const refreshAll = useCallback(() => setRefresh(value => value + 1), []);
+  useEffect(() => {
+    if (!auto || isStrategyPage) return;
+    const timer = setInterval(refreshAll, 30000);
+    return () => clearInterval(timer);
+  }, [auto, isStrategyPage, refreshAll]);
   const requestId = useRef(0);
   const reload = useCallback(async (signal) => {
     const id = ++requestId.current;
     setLoading(true);
     try {
-      const response = await fetch(`/api/market${date ? `?date=${date}` : ''}`, { signal });
+      const response = await fetchStrategyData(`/api/market${date ? `?date=${date}` : ''}`, signal, immediately);
       const result = await response.json();
       if (!response.ok) throw new Error(result.error);
       if (id === requestId.current) { setData(result); setError(''); setHover(null); }
     } catch (e) { if (e.name !== 'AbortError' && id === requestId.current) setError(e.message); }
     finally { if (id === requestId.current) setLoading(false); }
-  }, [date]);
-  useEffect(() => { if (isStrategyPage) return; const controller = new AbortController(); reload(controller.signal); return () => controller.abort(); }, [reload, isStrategyPage]);
-  useEffect(() => { if (!auto || isStrategyPage) return; const timer = setInterval(() => reload(), 30000); return () => clearInterval(timer); }, [auto, reload, isStrategyPage]);
+  }, [date, immediately]);
+  useEffect(() => { if (isStrategyPage) return; const controller = new AbortController(); reload(controller.signal); return () => controller.abort(); }, [reload, isStrategyPage, refresh]);
   const currentData = data && (!date || date === data.date) ? data : null;
   const initialLoading = !isStrategyPage && loading && !currentData;
   useEffect(() => {
@@ -197,16 +204,15 @@ function App() {
     const controller = new AbortController();
     const load = async () => {
       try {
-        const response = await fetchStrategyData(`/api/chart-signals?date=${encodeURIComponent(chartDate)}&from=${encodeURIComponent(chartStartDate)}`, controller.signal);
+        const response = await fetchStrategyData(`/api/chart-signals?date=${encodeURIComponent(chartDate)}&from=${encodeURIComponent(chartStartDate)}`, controller.signal, immediately);
         if (!response.ok) throw new Error('無法讀取策略點位');
         const result = await response.json();
         if (!controller.signal.aborted) setStrategySignals({ date: chartDate, from: chartStartDate, rows: result.signals ?? [], positions: result.positions ?? null, delayedUntil: result.delayedUntil ?? '', h3Until: result.h3Until, immediately: result.immediately });
-      } catch (error) { if (!controller.signal.aborted) setStrategySignals({ date: chartDate, from: chartStartDate, rows: [], positions: null, delayedUntil: '' }); }
+      } catch (error) { if (!controller.signal.aborted) setStrategySignals({ failed: true, date: chartDate, from: chartStartDate, rows: [], positions: null, delayedUntil: '' }); }
     };
     load();
-    const timer = auto ? setInterval(load, 30000) : null;
-    return () => { controller.abort(); if (timer) clearInterval(timer); };
-  }, [chartDate, chartStartDate, auto, isStrategyPage]);
+    return () => controller.abort();
+  }, [chartDate, chartStartDate, immediately, refresh, isStrategyPage]);
   const strategyMarkers = useMemo(() => showStrategyMarkers && chartData
     ? buildStrategyMarkers(chartData.rows, strategySignals.date === chartDate && strategySignals.from === chartStartDate ? strategySignals.rows : [], {
       long: cssColor('var(--up)'), short: cssColor('var(--down)'), exit: cssColor('var(--secondary)'),
@@ -227,14 +233,14 @@ function App() {
     </header>
     <main>
       {!isStrategyPage && <>
-      <div className="page-heading"><div><h1>市場總覽</h1><p>小型台指期貨 · Price & Chips</p></div><div className="refresh-area"><span>{data ? `讀取於 ${new Date(data.refreshedAt).toLocaleTimeString('zh-TW', { timeZone: 'Asia/Taipei', hour12: false })}` : '讀取 MongoDB 中…'}</span><button className={`icon-button ${loading ? 'spinning' : ''}`} title="重新讀取 MongoDB" disabled={loading} onClick={() => reload()}><RefreshCw size={16}/></button></div></div>
-      {error && <div className="error" role="alert">{error}<button onClick={() => reload()}>重試</button></div>}
+      <div className="page-heading"><div><h1>市場總覽</h1><p>小型台指期貨 · Price & Chips</p></div><div className="refresh-area"><span>{data ? `讀取於 ${new Date(data.refreshedAt).toLocaleTimeString('zh-TW', { timeZone: 'Asia/Taipei', hour12: false })}` : '讀取 MongoDB 中…'}</span><button className={`icon-button ${loading ? 'spinning' : ''}`} title="重新讀取 MongoDB" disabled={loading} onClick={refreshAll}><RefreshCw size={16}/></button></div></div>
+      {error && <div className="error" role="alert">{error}<button onClick={refreshAll}>重試</button></div>}
       {!initialLoading && <div className="workspace-toolbar"><div className="instrument"><span className="instrument-square">TX</span><div><strong>小型台指期貨</strong><span>MXF1! · 臺灣期貨交易所</span></div><span className="timeframe">1 分 K</span></div><div className="date-tools"><CalendarDays size={16}/><button className="icon-button" title="前一天（有 K 線資料）" disabled={!data || data.dates.indexOf(data.date) === data.dates.length - 1} onClick={() => moveDate(1)}><ChevronLeft size={16}/></button><select aria-label="資料日期" value={data?.date ?? ''} onChange={e => setDate(e.target.value)}>{data?.dates.map(d => <option key={d}>{d}</option>)}</select><button className="icon-button" title="後一天（有 K 線資料）" disabled={!data || data.dates.indexOf(data.date) === 0} onClick={() => moveDate(-1)}><ChevronRight size={16}/></button><span className="timezone">UTC+8</span></div></div>}
       </>}
       {initialLoading ? <LoadingState label="行情資料載入中…" /> : <Routes><Route path="/chart" element={<>
         <section className="market-summary"><div className="price-block"><span className="label">{date ? '所選日期收盤價' : '最新收盤價'}</span><div className={change >= 0 ? 'up' : 'down'}><strong>{fmt(last?.close)}</strong><span>{change == null ? '—' : change >= 0 ? <ArrowUpRight size={17}/> : <ArrowDownRight size={17}/>} {change == null ? '—' : `${change > 0 ? '+' : ''}${fmt(change)} (${(change / previous.close * 100).toFixed(2)}%)`}</span></div><small>最後 K 線 · {last?.localTime ?? '—'}{last && `（${relativeTime(last.localTime, now)}）`}</small></div><div className="summary-stat"><span>當日最高</span><strong>{candles.length ? fmt(Math.max(...candles.map(r => r.candle.high))) : '—'}</strong></div><div className="summary-stat"><span>當日最低</span><strong>{candles.length ? fmt(Math.min(...candles.map(r => r.candle.low))) : '—'}</strong></div><div className="summary-stat"><span>分鐘對齊</span><strong>{fmt(currentData?.stats.matched)}<small> / {fmt(currentData?.rows.length)}</small></strong></div><div className="summary-stat last-stat"><span>資料狀態</span><strong className="status-text"><span className="status-dot"/>{currentData?.rows.length ? 'MongoDB 已載入' : '等待資料'}</strong><small>非交易所即時報價</small></div></section>
         <section className="chart-board" ref={board}>
-          <div className="chart-toolbar"><div className="chart-title"><ChartCandlestick size={16}/><strong>行情圖表</strong><span>1m · {strategySignals.immediately ? 'H2 延遲 30 分鐘 · H3 VIP 即時' : 'H2／H3 延遲 30 分鐘'}</span></div><div className="chart-actions"><button className={following && !date ? 'active follow-button' : 'follow-button'} title="回到最新資料並跟隨右端，保留目前縮放比例" onClick={() => { setDate(''); setScope({ value: 'latest' }); }}><ChevronRight size={14}/>{following && !date ? '跟隨最新' : '回到最新'}</button><button className={auto ? 'active auto-button' : 'auto-button'} onClick={() => setAuto(v => !v)}><Radio size={14}/>{auto ? '30 秒自動讀取' : '自動讀取已暫停'}</button><button className={`strategy-markers-button ${showStrategyMarkers ? 'active' : ''}`} aria-pressed={showStrategyMarkers} title="切換 h2／h3 進出場：向上為多、向下為空；依秒級事件時間對齊一分 K 棒" onClick={() => setShowStrategyMarkers(value => !value)}><Layers size={14}/><span>策略點位</span></button><span className="separator"/><button title="顯示全部當日資料" onClick={() => setScope({ value: 'all' })}><Expand size={15}/><span>全覽</span></button><button title="全螢幕" onClick={async () => { try { if (document.fullscreenElement) await document.exitFullscreen(); else await board.current.requestFullscreen(); } catch { setError('目前瀏覽器不支援全螢幕，請使用圖表全覽。'); } }}><Expand size={15}/></button></div></div>
+          <div className="chart-toolbar"><div className="chart-title"><ChartCandlestick size={16}/><strong>行情圖表</strong><span>1m · {strategySignals.failed ? '策略讀取失敗' : strategySignals.immediately == null ? '策略讀取中…' : strategySignals.immediately ? 'H2 延遲 30 分鐘 · H3 VIP 即時' : 'H2／H3 延遲 30 分鐘'}</span></div><div className="chart-actions"><button className={following && !date ? 'active follow-button' : 'follow-button'} title="回到最新資料並跟隨右端，保留目前縮放比例" onClick={() => { setDate(''); setScope({ value: 'latest' }); }}><ChevronRight size={14}/>{following && !date ? '跟隨最新' : '回到最新'}</button><button className={auto ? 'active auto-button' : 'auto-button'} onClick={() => setAuto(v => !v)}><Radio size={14}/>{auto ? '30 秒自動讀取' : '自動讀取已暫停'}</button><button className={`strategy-markers-button ${showStrategyMarkers ? 'active' : ''}`} aria-pressed={showStrategyMarkers} title="切換 h2／h3 進出場：向上為多、向下為空；依秒級事件時間對齊一分 K 棒" onClick={() => setShowStrategyMarkers(value => !value)}><Layers size={14}/><span>策略點位</span></button><span className="separator"/><button title="顯示全部當日資料" onClick={() => setScope({ value: 'all' })}><Expand size={15}/><span>全覽</span></button><button title="全螢幕" onClick={async () => { try { if (document.fullscreenElement) await document.exitFullscreen(); else await board.current.requestFullscreen(); } catch { setError('目前瀏覽器不支援全螢幕，請使用圖表全覽。'); } }}><Expand size={15}/></button></div></div>
           <div className="price-legend"><div className="ohlc">
             <strong>小台指 · 1 · TX</strong>
             <span>{hover ? focus?.localTime : last?.localTime}</span>
