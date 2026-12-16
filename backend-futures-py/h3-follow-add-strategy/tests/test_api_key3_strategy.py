@@ -102,6 +102,33 @@ class ConditionalTests(unittest.TestCase):
         self.record(source, event)
         return engine.on_signal(event, now=at + timedelta(seconds=age))
 
+    def test_rollover_only_changes_tv_close_for_old_position(self):
+        engine = self.engine()
+        self.path = self.paths['h3'].with_name('market.csv')
+        self.path.with_name('換月.json').write_text(json.dumps({
+            '換月點數': 100, '生效時間': START.isoformat()}), encoding='utf-8')
+        self.emit(engine, 'h3', -1, 1, 19300)
+        curve = engine.curves()['h3']
+        self.assertEqual(curve.drawdown, 800)
+        self.assertEqual(curve.entry, '19300')
+        self.emit(engine, 'h3', 1, 2, 19400)
+        self.assertEqual(engine.curves()['h3'].drawdown, 900)
+
+    def test_archived_rollover_survives_reset_and_ignores_broker_prices(self):
+        engine = self.engine()
+        self.path = self.paths['h3'].with_name('market.csv')
+        at = START + timedelta(seconds=1)
+        self.path.with_name('換月紀錄.json').write_text(json.dumps({
+            'h3-dual:1': {'出場時間': at.isoformat(), '點數': '-100'}}), encoding='utf-8')
+        self.emit(engine, 'h3', -1, 1, 19300)
+        self.assertEqual(engine.curves()['h3'].drawdown, 600)
+        engine.history.attach_quote_ledger(self.store.db, writable=True)
+        with self.store.db:
+            self.store.db.execute('INSERT INTO api_key3_signal_quotes VALUES (?,?,?,?,?,?,?)',
+                ('h3-dual:1', at.timestamp(), 'TMFL6', '19300', at.timestamp(), at.timestamp(), 'sinopac_tick'))
+        curves, _ = engine.history.replay()
+        self.assertEqual(curves['h3'].drawdown, 700)
+
     def test_single_loss_triggers_one_contract_and_exact_recovery_exits(self):
         engine = self.engine()
         self.assertEqual(self.broker.orders, [])

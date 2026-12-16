@@ -57,6 +57,19 @@ class GuerrillaAlertTests(unittest.TestCase):
             self.write_trades(self.h2, '2026-12-03 20:50:00,exiting,bear,41360,,1\n')
             self.assertIn('H2 單口未實現損益：空手', monitor.build_goodway_market_context())
 
+    def test_rollover_only_marks_positions_open_before_switch(self):
+        self.write_trades(self.h3, '2026-12-14 08:47:00,enter,bear,37537,,1\n')
+        self.write_trades(self.h2, '2026-12-15 08:45:00,enter,bull,37383,,1\n')
+        config = self.h3.with_name('換月.json')
+        bar = datetime(2026, 12, 15, 8, 45)
+        with patch.object(monitor, 'read_latest_mxf_close', return_value=(bar, 37500.0)):
+            for points, pnl in [('100', '+137.00'), ('-100', '-63.00'), ('0', '+37.00')]:
+                config.write_text('{"生效時間":"2026-12-15 08:45:00","換月點數":' + points + '}', encoding='utf-8')
+                message = monitor.build_goodway_market_context()
+                self.assertIn('H3 單口未實現損益：' + pnl, message)
+                self.assertIn('H2 單口未實現損益：+117.00', message)
+                self.assertEqual('換月價差' in message, points != '0')
+
     def test_zero_crossing_uses_corrected_entries_from_latest_trade_rows(self):
         bar = datetime(2026, 12, 4, 9, 51, tzinfo=monitor.TZ)
         self.write_trades(self.h2, '2026-12-04 09:14:01,enter,bear,42112,,1\n')

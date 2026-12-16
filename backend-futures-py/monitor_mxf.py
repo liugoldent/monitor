@@ -13,6 +13,7 @@ from zoneinfo import ZoneInfo
 from pymongo import MongoClient
 from goodway_guerrilla import fetch_goodway_history
 from chart_mongo import mirror_row
+from rollover_points import RolloverPoints
 from l_simulation import LSimulation, WEBHOOK as L_WEBHOOK_ENV
 
 DISCORD_MXF_ALERT_WEBHOOK_ENV = "DISCORD_MXF_ALERT_WEBHOOK_URL"
@@ -381,7 +382,8 @@ def read_strategy_position(path: Path) -> dict | None:
         return {"direction": 0, "entry": None}
     if latest["action"] != "enter":
         raise ValueError("Invalid strategy trade action")
-    return {"direction": {"bull": 1, "bear": -1}[latest["side"]], "entry": latest["price"]}
+    return {"direction": {"bull": 1, "bear": -1}[latest["side"]], "entry": latest["price"],
+            "entered": latest["timestamp"]}
 
 
 def build_strategy_pnl_line(leg: str, curve: dict | None, close: float | None) -> str:
@@ -417,13 +419,19 @@ def build_goodway_market_context() -> str:
         price_line = f"TradingView MXF1! 1 分鐘 close：{close:g}（{bar_time:%Y-%m-%d %H:%M:%S}）"
     close = quote[1] if quote else None
     lines = [price_line]
+    rollover = RolloverPoints(H_TRADE_CSV_PATH.parent, live_only=True)
     for leg, path in (("h3", H_TRADE_CSV_PATH), ("h2", H2_TRADE_CSV_PATH)):
         try:
             position = read_strategy_position(path)
+            offset = rollover.adjustment(position.get("entered"), bar_time) if position and quote else 0
         except (OSError, ValueError, KeyError, csv.Error):
             lines.append(f"{leg.upper()} 單口未實現損益：交易紀錄無法讀取")
             continue
-        lines.append(build_strategy_pnl_line(leg, position, close))
+        mark = close
+        if offset:
+            mark = close - float(offset)
+            lines.append(f"{leg.upper()} 換月價差 {offset:+f} 點，修正後價格 {mark:g}")
+        lines.append(build_strategy_pnl_line(leg, position, mark))
     return "\n".join(lines)
 
 

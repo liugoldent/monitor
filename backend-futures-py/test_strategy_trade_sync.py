@@ -144,6 +144,33 @@ class TradeSyncTests(unittest.TestCase):
             {"timestamp": "2026-12-03 19:31:00", "action": "exiting", "side": "bull"},
         ])
 
+    def test_rollover_reversal_keeps_raw_entry_and_freezes_only_tv_exit(self):
+        config = self.root / "換月.json"
+        config.write_text('{"生效時間":"2026-12-03 19:31:00","換月點數":100}', encoding="utf-8")
+        for leg in ("h2", "h3"):
+            self.signal(leg, 1, 1, 30, 40000)
+            self.signal(leg, 2, -1, 31, 39900)
+        with closing(sqlite3.connect(self.ledger)) as db, db:
+            db.execute("ALTER TABLE api_key3_signal_quotes ADD COLUMN source DEFAULT 'sinopac_snapshot'")
+            db.execute("UPDATE api_key3_signal_quotes SET source='tradingview_1m' WHERE signal_id='h3-dual:2'")
+        self.sync().run_once()
+        config.write_text('{"換月點數":0}', encoding="utf-8")
+        self.sync().run_once()
+        self.assertEqual([r["price"] for r in self.trades("h_trade.csv")], ["40000", "39800", "39900"])
+        self.assertEqual(self.trades("h_trade.csv")[1]["pnl"], "-2000")
+        self.assertEqual(self.trades("h2_trade.csv")[1]["pnl"], "-1000")
+
+    def test_bar_fallback_does_not_adjust_cached_exit_twice(self):
+        self.signal("h2", 1, -1, 30, 40000)
+        self.signal("h2", 2, 1, 31)
+        (self.root / "換月.json").write_text('{"生效時間":"2026-12-03 19:31:00","換月點數":-100}', encoding="utf-8")
+        (self.root / "webhook_data_1min.csv").write_text(
+            "Record Time,TradingView Time,Symbol,Timeframe,Close\n"
+            "2026-12-03 19:30:05,2026-12-03 19:30:00,MXF1!,1,39900\n", encoding="utf-8")
+        for _ in range(2):
+            self.sync().run_once()
+            self.assertEqual([r["price"] for r in self.trades("h2_trade.csv")], ["40000", "40000", "39900"])
+
     def test_uses_only_market_prices_available_at_signal_time(self):
         self.signal("h2", 1, -1, 30)
         (self.root / "webhook_data_1min.csv").write_text(

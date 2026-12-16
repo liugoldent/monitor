@@ -8,6 +8,7 @@ from contextlib import closing
 from datetime import datetime, timedelta
 from pathlib import Path
 from tempfile import NamedTemporaryFile
+from rollover_points import RolloverPoints
 
 from h2_trade_history import (
     FIELDS, SIDES, _price, _quotes, _stamp, _trade, read_entry_prices, read_trade_corrections, write_trades,
@@ -36,8 +37,10 @@ def read_signals(path):
 
 def read_prices(path):
     with closing(sqlite3.connect(path.as_uri() + "?mode=ro", uri=True, timeout=1)) as db:
-        return {key: (at, _price(price)) for key, at, price in db.execute(
-            "SELECT signal_id, signal_at, price FROM api_key3_signal_quotes"
+        source = "source" if any(row[1] == "source" for row in db.execute(
+            "PRAGMA table_info(api_key3_signal_quotes)")) else "NULL"
+        return {key: (at, _price(price), origin) for key, at, price, origin in db.execute(
+            f"SELECT signal_id, signal_at, price, {source} FROM api_key3_signal_quotes"
         )}
 
 
@@ -107,7 +110,8 @@ def find_anchor(rows, signals):
     return {"timestamp": last["timestamp"], "signal": min(matches)[1] if matches else None}
 
 
-def rebuild(rows, signals, anchor, prices, market_path, fills=(), *, confirmed_entries=None, corrections=None):
+def rebuild(rows, signals, anchor, prices, market_path, fills=(), *, confirmed_entries=None, corrections=None,
+            rollover=None):
     boundary = _stamp(anchor["timestamp"]) if anchor["timestamp"] else None
     first = anchor["signal"]
     entry_prices = {_stamp(at): _price(price) for at, price in anchor.get("entry_prices", {}).items()}
@@ -121,6 +125,7 @@ def rebuild(rows, signals, anchor, prices, market_path, fills=(), *, confirmed_e
     previous = prefix[-1] if prefix else None
     side = previous["side"] if previous and previous["action"] == "enter" else None
     entry = _price(previous["price"]) if side and previous["price"] else None
+    entered = _stamp(previous["timestamp"]) if side else None
     existing = {(_stamp(row["timestamp"]), row["action"]): _price(row["price"])
                 for row in rows[len(prefix):] if row["price"]}
 
@@ -139,19 +144,23 @@ def rebuild(rows, signals, anchor, prices, market_path, fills=(), *, confirmed_e
             recorded = max(recorded, transitions[-1][0] + timedelta(microseconds=1))
         price_record = prices.get(key)
         price = price_record[1] if price_record and price_record[0] == at.timestamp() else None
+        origin = price_record[2] if price is not None else "fill"
         if price is None:
             price = fill_price(fills, key, at, target, direction)
         entry_price = None
         if direction:
             entry_price = (confirmed_entries or {}).get(at) or entry_prices.get(recorded)
         action = "exiting" if not direction or entry_price else "enter"
-        price = price or existing.get((recorded, action))
         if correction:
             price, entry_price = correction.exit_price, correction.entry_price
-        transitions.append((recorded, at, key, direction, price, entry_price, bool(target)))
+            origin = "manual"
+        elif price is None:
+            price = existing.get((recorded, action))
+            origin = "cached" if price is not None else "tradingview_1m"
+        transitions.append((recorded, at, key, direction, price, entry_price, bool(target), origin))
         target = direction
 
-    missing_times = [at for _, at, _, _, price, entry_price, closes in transitions
+    missing_times = [at for _, at, _, _, price, entry_price, closes, _ in transitions
                      if price is None and (closes or entry_price is None)]
     bars = []
     if missing_times:
@@ -160,18 +169,27 @@ def rebuild(rows, signals, anchor, prices, market_path, fills=(), *, confirmed_e
         except (OSError, UnicodeError, csv.Error):
             pass  # Publish unpriced transitions and retry the price lookup next cycle.
     pending = []
-    for recorded, at, key, target, price, entry_price, closes in transitions:
+    for recorded, at, key, target, price, entry_price, closes, origin in transitions:
         if price is None and (closes or entry_price is None):
             price = next((close for received, bar, close in bars
                           if received <= at and (at - bar).total_seconds() <= 120), None)
             if price is None:
                 pending.append(key)
-        price_text = format(price, "f") if price is not None else ""
         if side:
-            pnl = (price - entry) * (10 if side == "bull" else -10) if price is not None and entry is not None else None
-            row = _trade(recorded, "exiting", side, price or 0, format(pnl, "f") if pnl is not None else "")
-            prefix.append({**row, "price": price_text})
+            exit_price = price
+            if rollover and price is not None:
+                if origin == "tradingview_1m":
+                    offset = rollover.adjustment(entered, recorded, key, remember=True)
+                    if offset:
+                        exit_price = _price(price - offset)
+                elif origin == "cached" and key in rollover.history:
+                    # Cached reversal entries are raw, cached exits are already adjusted.
+                    exit_price = existing.get((recorded, "exiting"), price)
+            pnl = (exit_price - entry) * (10 if side == "bull" else -10) if exit_price is not None and entry is not None else None
+            row = _trade(recorded, "exiting", side, exit_price or 0, format(pnl, "f") if pnl is not None else "")
+            prefix.append({**row, "price": format(exit_price, "f") if exit_price is not None else ""})
         if target:
+            entered = recorded
             entry_price = entry_price or price
             row = _trade(recorded, "enter", target, entry_price or 0)
             prefix.append({**row, "price": format(entry_price, "f") if entry_price is not None else ""})
@@ -212,9 +230,11 @@ class StrategyTradeSync:
             saved = {**anchors, leg: find_anchor(rows, signals)}
             write_json(self.state_path, saved)
             anchors.update(saved)
+        rollover = RolloverPoints(self.data_dir)
         updated, pending, managed_start = rebuild(rows, signals, anchors[leg], prices,
                                                   self.data_dir / "webhook_data_1min.csv", fills,
-                                                  confirmed_entries=confirmed_entries, corrections=corrections)
+                                                  confirmed_entries=confirmed_entries, corrections=corrections,
+                                                  rollover=rollover)
         # CSV quantities are read as strings. Keep the comparison stable across runs.
         updated = [{**row, "quantity": str(row["quantity"])} for row in updated]
         identity = ("timestamp", "action", "side")
@@ -226,6 +246,8 @@ class StrategyTradeSync:
         if any((corrected_times.get(at, at), action, side) not in by_key
                for at, action, side in before_keys - by_key.keys()):
             raise ValueError(f"{source} 已有進出場無法與訊號對應")
+        if rollover.changed:
+            write_json(rollover.path, rollover.history)
         if rows != updated:
             prefix_end = row_ends[managed_start - 1] if managed_start else 0
             write_trades(path, updated[managed_start:], prefix="".join(raw_lines[:prefix_end]))

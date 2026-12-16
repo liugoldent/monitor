@@ -11,6 +11,7 @@ from net_positions import Positions
 from runtime import LedgerError, signal
 from signal_journal import SignalJournal
 from strategy import number
+from rollover_points import DATA_DIR, RolloverPoints
 
 
 class SnapshotUnavailable(LedgerError):
@@ -95,8 +96,10 @@ class RoutedHistory:
         if self.quote_db is None or not self.quote_db.execute(
                 "SELECT 1 FROM sqlite_master WHERE type='table' AND name='api_key3_signal_quotes'").fetchone():
             return {}
-        return {key: (at, price, captured) for key, at, price, captured in self.quote_db.execute(
-            'SELECT signal_id, signal_at, price, captured_at FROM api_key3_signal_quotes')}
+        source = 'source' if any(row[1] == 'source' for row in self.quote_db.execute(
+            'PRAGMA table_info(api_key3_signal_quotes)')) else 'NULL'
+        return {key: (at, price, captured, origin) for key, at, price, captured, origin in self.quote_db.execute(
+            f'SELECT signal_id, signal_at, price, captured_at, {source} FROM api_key3_signal_quotes')}
 
     def save_live_quote(self, key, at, live_quote, bar_quote):
         quote = None
@@ -117,7 +120,7 @@ class RoutedHistory:
                                   (key, at, contract, str(price), quoted, captured, source))
         self.failed_quotes.pop(key, None)
         print(f'【API_KEY3】{key}｜MDD 取價 {price}｜來源 {source}', flush=True)
-        return price, captured
+        return price, captured, source
 
     def events(self, leg, path):
         try:
@@ -150,6 +153,8 @@ class RoutedHistory:
     def replay(self, through=None, *, required=(), before_at=None, live_quote=None, bar_quote=None):
         curves, targets = self.seed
         saved_quotes = self.saved_quotes()
+        rollover = RolloverPoints(self.market.path.parent if hasattr(self.market, 'path') else DATA_DIR)
+        entered = {leg: curve.at for leg, curve in curves.items()}
         entry_prices = {leg: {at.timestamp(): price for at, price in entries.items()}
                         for leg, entries in read_entry_prices().items()}
         corrections = read_trade_corrections()
@@ -171,24 +176,34 @@ class RoutedHistory:
                 continue
             before = targets
             quote = self.market.at
+            source = 'tradingview_1m'
             correction = corrections.get((key, datetime.fromtimestamp(at, TAIPEI), SIDES.get(direction)))
             trade_at = at
             entry_price = entry_prices.get(leg, {}).get(at)
             if correction:
+                source = 'manual'
                 trade_at = correction.at.timestamp()
                 entry_price = correction.entry_price
                 quote = lambda _: correction.exit_price
             elif key in saved_quotes:
-                saved_at, price, captured = saved_quotes[key]
+                saved_at, price, captured, source = saved_quotes[key]
                 if saved_at != at:
                     raise LedgerError('API_KEY3 已存行情與訊號時間不符')
                 price = number(price, positive=True)
                 observed = max(observed, captured)
                 quote = lambda _: price
             elif match and live_quote is not None and direction != curves[leg].direction:
-                price, captured = self.save_live_quote(key, at, live_quote, bar_quote)
+                price, captured, source = self.save_live_quote(key, at, live_quote, bar_quote)
                 observed = max(observed, captured)
                 quote = lambda _: price
+            if direction != curves[leg].direction:
+                if curves[leg].direction and source == 'tradingview_1m':
+                    offset = rollover.adjustment(entered[leg], trade_at, key)
+                    if offset:
+                        raw = quote(trade_at)
+                        entry_price = entry_price or raw
+                        quote = lambda _: number(raw - offset, positive=True)
+                entered[leg] = trade_at
             curves, targets = advance(curves, targets, leg, direction, trade_at, quote,
                                       observed=observed, entry_price=entry_price)
             if match:
