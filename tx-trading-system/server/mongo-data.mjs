@@ -73,13 +73,26 @@ export async function loadMongoMarket(requestedDate, history = false, immediatel
   };
 }
 
+export async function loadH3Results(databaseHandle, cutoff) {
+  const trades = await databaseHandle.collection('h_trades').find(
+    { ...publicTradeFilter(cutoff), action: 'exiting' },
+    { projection: { _id: 0, pnl: 1 } },
+  ).sort({ timestamp: -1 }).limit(5).toArray();
+  return trades.reverse().map(({ pnl }) => {
+    if (typeof pnl !== 'number' && (typeof pnl !== 'string' || !pnl.trim())) return null;
+    const value = Number(pnl);
+    return Number.isFinite(value) ? Math.sign(value) : null;
+  });
+}
+
 export async function loadMongoStrategies(immediately = false) {
   const databaseHandle = await db();
   const candles = databaseHandle.collection('candles_1m');
   const cutoffs = hStrategyCutoffs(immediately);
-  const [rows, hPositions] = await Promise.all([
+  const [rows, hPositions, h3Results] = await Promise.all([
     databaseHandle.collection('strategy_signals').find({}, { projection: { _id: 0 } }).sort({ source_order: 1 }).toArray(),
     loadLatestHPositions(databaseHandle, cutoffs),
+    loadH3Results(databaseHandle, cutoffs.h3Until),
   ]);
   const result = summarizeStrategyRows(rows);
   const strategies = await Promise.all(result.strategies.map(async strategy => {
@@ -95,7 +108,7 @@ export async function loadMongoStrategies(immediately = false) {
       entry: opening ? { signalTime: opening.time, price: entry?.price ?? null, candleTime: entry?.time ?? null, source: 'available-candle-close' } : null,
     };
   }));
-  return { ...result, strategies, hPositions, ...cutoffs, immediately, refreshedAt: new Date().toISOString() };
+  return { ...result, strategies, hPositions, h3Results, ...cutoffs, immediately, refreshedAt: new Date().toISOString() };
 }
 
 export async function loadMongoChartSignals(date, from = date, immediately = false) {

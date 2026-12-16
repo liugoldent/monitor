@@ -91,6 +91,15 @@ export default function StrategyBoard() {
         const label = position == null ? '無紀錄' : state[direction];
         return <article key={code} className="h-system-card">
           <h3>{code.toUpperCase()}</h3>
+          {code === 'h3' && data?.h3Results?.length > 0 && (
+            <div className="h3-results" role="img" aria-label={`最近平倉由舊到新，${data.h3Results.map(result =>
+              result == null ? '未知' : result > 0 ? '贏' : result < 0 ? '輸' : '平'
+            ).join('、')}`}>
+              {data.h3Results.map((result, index) => (
+                <span key={index} data-result={result} />
+              ))}
+            </div>
+          )}
           <div className={`h-system-direction position-${direction}`}><DirectionIcon direction={direction} size={24}/><strong>{label}</strong></div>
         </article>;
       })}</div>
