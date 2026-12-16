@@ -36,6 +36,8 @@ try {
     Set-Content -LiteralPath (Join-Path $backendDir 'Sinopac.pfx') -Value 'fake'
     New-Item -ItemType Directory -Path (Join-Path $backendDir 'h3-shane-use') | Out-Null
     Set-Content -LiteralPath (Join-Path $backendDir 'h3-shane-use\.env') -Value '# fake'
+    New-Item -ItemType Directory -Path (Join-Path $backendDir 'h3-adam-use') | Out-Null
+    Set-Content -LiteralPath (Join-Path $backendDir 'h3-adam-use\.env') -Value '# fake'
     Set-Content -LiteralPath (Join-Path $scriptsDir 'watch-service.ps1') -Value '# fake'
     Set-Content -LiteralPath (Join-Path $scriptsDir 'frontend-service.ps1') -Value 'param($Action, [switch]$NoBuild); $global:launcherTestFrontendActions.Add($Action)'
     foreach ($name in @('capital-h3-service.ps1', 'kgi-h3-service.ps1')) {
@@ -46,12 +48,13 @@ try {
     Assert-That ($global:launcherTestFrontendActions[0] -eq 'Start') 'Frontend was not started.'
     $ups = @($global:launcherTestCommands | Where-Object { $_ -contains 'up' })
     Assert-That ($ups.Count -eq 2) 'Expected the main Compose up, then an isolated API_KEY3 up.'
-    $strategyServices = @('h3-flatten-reentry-strategy', 'h3-profit-protection-strategy', 'h3-shane-use')
+    $strategyServices = @('h3-flatten-reentry-strategy', 'h3-profit-protection-strategy', 'h3-shane-use', 'h3-adam-use')
     Assert-That ($ups[0] -contains 'h3-signal-router') 'Startup omitted the H3 signal router.'
     Assert-That ($ups[0] -contains 'h2-signal-router') 'Startup omitted the H2 signal router.'
     Assert-That ($ups[0] -contains 'h3-protection') 'Missing API_KEY2 profile.'
     Assert-That ($ups[0] -contains 'h3-shane') 'Missing Shane profile.'
-    Assert-That ($global:launcherTestWindows.Count -eq 9) 'Expected nine log tabs.'
+    Assert-That ($ups[0] -contains 'h3-adam') 'Missing Adam profile.'
+    Assert-That ($global:launcherTestWindows.Count -eq 10) 'Expected ten log tabs.'
     Assert-That (-not ($ups[0] -contains 'api-key3-follow')) 'API_KEY3 must not be part of the main up.'
     Assert-That ($ups[1] -contains 'api-key3-follow') 'Startup omitted API_KEY3.'
     Assert-That ($ups[1] -contains '--no-deps') 'Starting API_KEY3 must not restart dependencies.'
@@ -97,7 +100,7 @@ try {
     $global:launcherTestCommands.Clear()
     try { & (Join-Path $scriptsDir 'stop-services.ps1') } catch { }
     Assert-That (@($global:launcherTestCommands | Where-Object { $_ -contains 'stop' }).Count -eq 1) 'Frontend error prevented Docker shutdown.'
-    Write-Host 'PASS: all four strategies start and stop, nine log tabs open, and API_KEY3 failure leaves the other services running.'
+    Write-Host 'PASS: all five strategies start and stop, ten log tabs open, and API_KEY3 failure leaves the other services running.'
 } finally {
     foreach ($name in @('docker', 'wt.exe', 'Start-Sleep', 'Start-Process', 'Get-Command')) {
         Remove-Item -LiteralPath "Function:\$name" -ErrorAction SilentlyContinue

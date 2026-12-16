@@ -18,11 +18,11 @@ class DefaultAccountTests(unittest.TestCase):
         ), patch.dict(sys.modules, {'shioaji': sdk}):
             result = account.initialize()
             self.assertIs(result, api)
-            sdk.Shioaji.assert_called_once_with(simulation=True)
+            sdk.Shioaji.assert_called_once_with(simulation=False)
             api.activate_ca.assert_called_once()
 
     def test_blank_expected_account_uses_default(self):
-        self.initialize('simulation-account')
+        self.initialize('default-account')
 
     def test_explicit_matching_account(self):
         self.initialize('expected', 'expected')

@@ -16,7 +16,8 @@ $services = @(
     'cloudflared',
     'h3-flatten-reentry-strategy',
     'h3-profit-protection-strategy',
-    'h3-shane-use'
+    'h3-shane-use',
+    'h3-adam-use'
 )
 function Get-RootEnvValue([string]$Name) {
     if (-not (Test-Path -LiteralPath $rootEnvPath -PathType Leaf)) { return $null }
@@ -116,6 +117,7 @@ foreach ($requiredFile in @(
     (Join-Path $backendDir '.env'),
     (Join-Path $backendDir 'Sinopac.pfx'),
     (Join-Path $backendDir 'h3-shane-use\.env'),
+    (Join-Path $backendDir 'h3-adam-use\.env'),
     $watchScript
     (Join-Path $PSScriptRoot 'frontend-service.ps1')
 )) {
@@ -189,7 +191,7 @@ try {
             }
         }
     }
-    $composeArgs = @('compose', '--profile', 'h3-protection', '--profile', 'h3-shane',
+    $composeArgs = @('compose', '--profile', 'h3-protection', '--profile', 'h3-shane', '--profile', 'h3-adam',
         '--progress', 'plain', 'up', '--detach', '--no-build')
     $composeArgs += $services
     & docker @composeArgs
@@ -223,6 +225,7 @@ $logWindows = @(
     @{ Title = 'H3 Follow Add LIVE - API KEY'; Service = 'h3-flatten-reentry-strategy' },
     @{ Title = 'H3 Follow - API KEY2'; Service = 'h3-profit-protection-strategy' },
     @{ Title = 'H3 Shane - see log for broker mode'; Service = 'h3-shane-use' },
+    @{ Title = 'H3 Adam - see log for broker mode'; Service = 'h3-adam-use' },
     @{ Title = 'H2 and H3 Follow LIVE - API_KEY3'; Service = 'api-key3-follow' }
 )
 $terminal = Get-Command wt.exe -ErrorAction SilentlyContinue

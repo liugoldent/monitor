@@ -34,8 +34,8 @@ Windows 也可直接執行：
 run-windows-services.cmd
 ```
 
-Windows 一鍵啟動會開啟 9 個主服務與交易日誌頁籤，包含 API_KEY、API_KEY2、Shane 和 API_KEY3。API_KEY3 由獨立的 `api-key3-follow` 容器啟動，啟動或下單錯誤只在該服務處理。規則和設定見 [API_KEY3 條件跟單](backend-futures-py/h3-follow-add-strategy/API_KEY3.md)。
-Windows 會啟用 `h3-protection` 和 `h3-shane` profiles。Shane 規則見 [Shane H3 跟單](backend-futures-py/h3-shane-use/README.md)。
+Windows 一鍵啟動會開啟 10 個主服務與交易日誌頁籤，包含 API_KEY、API_KEY2、Shane、Adam 和 API_KEY3。API_KEY3 由獨立的 `api-key3-follow` 容器啟動，啟動或下單錯誤只在該服務處理。規則和設定見 [API_KEY3 條件跟單](backend-futures-py/h3-follow-add-strategy/API_KEY3.md)。
+Windows 會啟用 `h3-protection`、`h3-shane` 和 `h3-adam` profiles。Adam 使用獨立的正式帳戶，詳見 [Adam H3 跟單](backend-futures-py/h3-adam-use/README.md)。Shane 規則見 [Shane H3 跟單](backend-futures-py/h3-shane-use/README.md)。
 雙擊 `stop-windows-services.cmd` 會停止這些永豐策略及共用 Docker 服務，保留現有委託與部位。
 群益、凱基原生 H3 及 EF 系列都不自動啟動。
 
