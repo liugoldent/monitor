@@ -1,0 +1,6 @@
+!.env.example
+/runtime/
+/records/
+/original-backup/
+.env
+*.pfx
