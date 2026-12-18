@@ -1,4 +1,5 @@
 """Offline cancellation and signal-ordering regression tests; no broker login."""
+from contextlib import closing, contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 from types import SimpleNamespace
@@ -151,6 +152,14 @@ class AccountOneCancelTests(CancelTests):
     account_id = 'one'
 
 
+@contextmanager
+def temporary_store():
+    with tempfile.TemporaryDirectory() as root:
+        store = Store(Path(root)/'state.sqlite')
+        with closing(store.db):
+            yield store
+
+
 class SignalCancelTests(unittest.TestCase):
     def setUp(self):
         wait = patch('mdd_runtime.wait_for_signal_history',
@@ -163,9 +172,7 @@ class SignalCancelTests(unittest.TestCase):
     policy = ProtectionEngine
 
     def test_cancel_before_inventory_then_adopt_fill_race(self):
-        with tempfile.TemporaryDirectory() as root:
-            store = Store(Path(root)/'state.sqlite')
-            self.addCleanup(store.db.close)
+        with temporary_store() as store:
             broker = Broker()
             engine = self.policy(store, broker, 'TMFK6')
             def cancel(key, preflight):
@@ -178,9 +185,7 @@ class SignalCancelTests(unittest.TestCase):
             broker.cancel_working_orders.assert_called_once()
 
     def test_cancellation_failure_never_submits(self):
-        with tempfile.TemporaryDirectory() as root:
-            store = Store(Path(root)/'state.sqlite')
-            self.addCleanup(store.db.close)
+        with temporary_store() as store:
             broker = Broker()
             engine = self.policy(store, broker, 'TMFK6')
             broker.cancel_working_orders = Mock(side_effect=TradingError('cancel unconfirmed'))
@@ -190,9 +195,7 @@ class SignalCancelTests(unittest.TestCase):
 
     def test_expired_signal_does_not_cancel(self):
         from datetime import datetime, timedelta, timezone
-        with tempfile.TemporaryDirectory() as root:
-            store = Store(Path(root)/'state.sqlite')
-            self.addCleanup(store.db.close)
+        with temporary_store() as store:
             broker = Broker()
             engine = self.policy(store, broker, 'TMFK6')
             broker.cancel_working_orders = Mock()
@@ -202,9 +205,7 @@ class SignalCancelTests(unittest.TestCase):
             broker.cancel_working_orders.assert_not_called()
 
     def test_flat_signal_cancels_before_flatten(self):
-        with tempfile.TemporaryDirectory() as root:
-            store = Store(Path(root)/'state.sqlite')
-            self.addCleanup(store.db.close)
+        with temporary_store() as store:
             broker = Broker()
             broker.actual = 1
             engine = self.policy(store, broker, 'TMFK6')
