@@ -11,7 +11,7 @@ import protection_account as account
 from protection_runtime import ProtectionEngine
 from protection_rollover import ProtectionRollover
 from h_core import Store, TradingError
-from h3_check_schedule import wait_for_checks
+from h3_check_schedule import notify_resumed, wait_for_checks
 from order_units import api_key2_unit
 from h3_signal_retry import handle_signal, reconnect_broker
 from console_status import ConsoleStatus
@@ -114,6 +114,7 @@ def watch(engine, poll=2):
             raise TradingError('Relay訊號檔被替換或截斷，停止核對')
         with SOURCE.open('rb') as f:
             f.seek(offset)
+            notify_resumed(engine.notify, 'API_KEY2｜H3')
             while True:
                 before = offset
                 raw = f.readline()

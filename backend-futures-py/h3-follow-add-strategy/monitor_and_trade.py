@@ -18,7 +18,7 @@ sys.path.insert(0, str(BACKEND))
 sys.path.insert(0, str(BASE))
 
 from h_core import Store, TradingError
-from h3_check_schedule import wait_for_checks
+from h3_check_schedule import notify_resumed, wait_for_checks
 from order_units import api_key_units
 from h3_signal_retry import handle_signal, reconnect_broker
 from console_status import ConsoleStatus
@@ -123,6 +123,7 @@ def watch_loop(engine, journals, poll, inventory):
             time.sleep(poll)
             continue
         console.heartbeat(engine)
+        notify_resumed(engine.notify, 'API_KEY｜H2／H3')
         while True:
             available = [(journal, item) for journal in journals if (item := journal.peek())]
             if not available:

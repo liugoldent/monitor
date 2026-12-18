@@ -22,7 +22,7 @@ from api_key3_yahoo import yahoo_quote
 from auto_rollover import AutomaticRollover, ROLLOVER_PHASES
 from broker import PyramidBroker
 from ef_trade_runtime import Notifications
-from h3_check_schedule import wait_for_checks
+from h3_check_schedule import notify_resumed, wait_for_checks
 from order_units import api_key3_units
 from h3_signal_retry import handle_signal, reconnect_broker
 from h_core import Store, TradingError
@@ -269,6 +269,7 @@ def watch(engine, journals, poll):
         engine.broker.check()
         if engine.broker.rollover.synchronize():
             engine.broker.subscribe_signal_quotes()
+            notify_resumed(engine.notify, 'API_KEY3｜H2／H3 條件跟單')
             while True:
                 available = [(j, item) for j in journals if (item := j.peek()) is not None]
                 if not available:
