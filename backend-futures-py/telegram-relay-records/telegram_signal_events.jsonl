@@ -4603,3 +4603,4 @@
 {"received_at": "2026-12-18T09:12:02.547122+08:00", "telegram_message_at": "2026-12-18T01:12:02+00:00", "route": "h2", "chat_id": -5142580280, "message_id": 436027, "sender_id": 8589700749, "sender_username": "taiwan_mxf_bot", "text": "自動交易\n浩克2V3 交易訊號通知 (B=0 S=1)\nFrom:", "event": "received"}
 {"received_at": "2026-12-18T09:12:02.547122+08:00", "telegram_message_at": "2026-12-18T01:12:02+00:00", "route": "h2", "chat_id": -5142580280, "message_id": 436027, "sender_id": 8589700749, "sender_username": "taiwan_mxf_bot", "text": "自動交易\n浩克2V3 交易訊號通知 (B=0 S=1)\nFrom:", "event": "discord_delivery", "delivered": true, "detail": "delivered (attempt 1)"}
 {"received_at": "2026-12-18T09:20:28+08:00", "event": "startup_notification", "route": "ef", "delivered": true, "detail": "delivered (attempt 1)"}
+{"received_at": "2026-12-18T14:18:31+08:00", "event": "startup_notification", "route": "ef", "delivered": true, "detail": "delivered (attempt 1)"}
