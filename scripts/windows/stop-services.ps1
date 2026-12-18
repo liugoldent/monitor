@@ -17,15 +17,11 @@ $services = @(
     'telegram-signal-relay',
     'monitor-mxf',
     'webhook-server',
-    'ef-strong-consensus-morning-flat-strategy',
-    'ef-morning-weekend-hedge-strategy',
-    'ef-hysteresis-again-strategy',
     'h3-flatten-reentry-strategy',
     'h3-profit-protection-strategy',
     'h3-shane-use',
     'h3-adam-use',
     'api-key3-follow',
-    'ef-hysteresis-total-breakout-strategy',
     'cloudflared'
 )
 

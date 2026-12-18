@@ -27,7 +27,6 @@ Cloudflare token 依序讀取：
 
 ```text
 telegram_signal_relay.py
-ef-strong-consensus-morning-flat-strategy/monitor_and_trade.py
 monitor_mxf.py
 webhook_server.py
 cloudflared tunnel

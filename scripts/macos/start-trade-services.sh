@@ -7,7 +7,6 @@ osascript - "$ROOT_DIR" <<'APPLESCRIPT'
 on run argv
   set projectDir to item 1 of argv
   set backendDir to projectDir & "/backend-futures-py"
-  set strategyDir to backendDir & "/ef-strong-consensus-morning-flat-strategy"
 
   tell application "iTerm"
     activate
@@ -19,15 +18,6 @@ on run argv
       write text "source .venv/bin/activate"
       write text "python telegram_signal_relay.py"
     end tell
-
-    set strategyWindow to (create window with default profile)
-    delay 2
-    tell current session of strategyWindow
-      write text "cd " & quoted form of strategyDir
-      write text "source ../.venv/bin/activate"
-      write text "python monitor_and_trade.py"
-    end tell
-
   end tell
 end run
 APPLESCRIPT

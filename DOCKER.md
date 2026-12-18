@@ -37,7 +37,7 @@ run-windows-services.cmd
 Windows 一鍵啟動會開啟 10 個主服務與交易日誌頁籤，包含 API_KEY、API_KEY2、Shane、Adam 和 API_KEY3。API_KEY3 由獨立的 `api-key3-follow` 容器啟動，啟動或下單錯誤只在該服務處理。規則和設定見 [API_KEY3 條件跟單](backend-futures-py/h3-follow-add-strategy/API_KEY3.md)。
 Windows 會啟用 `h3-protection`、`h3-shane` 和 `h3-adam` profiles。Adam 使用獨立的正式帳戶，詳見 [Adam H3 跟單](backend-futures-py/h3-adam-use/README.md)。Shane 規則見 [Shane H3 跟單](backend-futures-py/h3-shane-use/README.md)。
 雙擊 `stop-windows-services.cmd` 會停止這些永豐策略及共用 Docker 服務，保留現有委託與部位。
-群益、凱基原生 H3 及 EF 系列都不自動啟動。
+群益、凱基原生 H3 不自動啟動。
 
 看 log：
 
@@ -63,12 +63,9 @@ docker compose down
 | `h3-flatten-reentry-strategy` | API_KEY／SECRET_KEY 正式帳戶，H2、H3 各固定 1 口，按淨部位下單 |
 | `api-key3-follow` | API_KEY3 正式帳戶，H2／H3 條件跟單，Discord 通知使用 `DISCORD_INCREASE_INVESTMENT` |
 
-EF Again、純 EF 移至 `ef-simulation` profile；舊 Hysteresis 與 TOTAL Breakout 保留在
-`shadow` profile，全部預設不啟動。EF 有券商連線的策略均為 `simulation=True`。
-Windows 一鍵腳本會先停止先前的 EF 與 legacy 整合容器，再啟動上述服務。
 停止策略程序不會自動平倉或撤單。
 
-前三個服務繼續維持核心資料，EF 策略停用不影響 EF 原始訊號記錄：
+已移除四個 EF 交易服務。共用服務仍記錄 EF 原始訊號。
 
 ```text
 Telethon H3、H2、EF 訊號 -> DISCORD_SIX_STRATEGY_WEBHOOK_URL
@@ -91,18 +88,11 @@ Discord webhook 發送一次啟動通知；relay 的通知結果也會寫入稽�
 docker compose up -d cloudflared
 ```
 
-原本的整合容器已移到 `legacy` profile，除非明確執行以下命令才會啟動：
-
-```bash
-docker compose --profile legacy up monitor
-```
-
 ## 對外 port
 
 ```text
 8080  webhook_server.py
-5050  mongo_market_api.py（僅 legacy 整合容器）
-5173  frontend-vue vite dev server（僅 legacy 整合容器）
+5173  TX Trading（Windows 本機服務）
 ```
 
 ## Cloudflare tunnel
@@ -149,23 +139,9 @@ initialize-telegram-relay-session.cmd
 
 ## 只跑部分服務
 
-`SERVICE_FILTER` 僅供 legacy 整合容器內的啟動腳本選擇服務；一般 Compose 請直接指定服務名稱。
+直接指定 Compose 服務名稱。可先列出所有服務，再選擇要啟動的項目。
 
 ```bash
-SERVICE_FILTER=webhook-server,mongo-market-api,frontend-vue docker compose up --build
-```
-
-服務名稱：
-
-```text
-telegram-relay
-heyu-node
-monitor-mxf
-monitor-stock-futures
-monitor-pocket-etf
-webhook-server
-frontend-vue
-monitor-render-ping
-mongo-market-api
-cloudflared
+docker compose --profile '*' config --services
+docker compose up -d webhook-server
 ```

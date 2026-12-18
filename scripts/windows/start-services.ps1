@@ -168,16 +168,6 @@ if (-not $NoBuild) {
 }
 Push-Location $projectDir
 try {
-    # Preserve signal/data collection while keeping all other strategies paused.
-    $pausedServices = @(
-        'ef-strong-consensus-morning-flat-strategy',
-        'ef-hysteresis-total-breakout-strategy',
-        'ef-hysteresis-again-strategy',
-        'ef-morning-weekend-hedge-strategy',
-        'monitor'
-    )
-    & docker compose --profile '*' stop @pausedServices
-    if ($LASTEXITCODE -ne 0) { throw "Could not stop paused strategy/legacy services: $LASTEXITCODE" }
     if ($needsBuild) {
         # Every application service uses monitor-app:local. Build and import it
         # once; asking Compose to build every service repeats the large export.

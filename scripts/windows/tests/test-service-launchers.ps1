@@ -47,6 +47,7 @@ try {
     & (Join-Path $scriptsDir 'start-services.ps1') -NoBuild
     Assert-That ($global:launcherTestFrontendActions[0] -eq 'Start') 'Frontend was not started.'
     $ups = @($global:launcherTestCommands | Where-Object { $_ -contains 'up' })
+    Assert-That (@($global:launcherTestCommands | Where-Object { $_ -contains 'stop' }).Count -eq 0) 'Startup must not stop containers.'
     Assert-That ($ups.Count -eq 2) 'Expected the main Compose up, then an isolated API_KEY3 up.'
     $strategyServices = @('h3-flatten-reentry-strategy', 'h3-profit-protection-strategy', 'h3-shane-use', 'h3-adam-use')
     Assert-That ($ups[0] -contains 'h3-signal-router') 'Startup omitted the H3 signal router.'
@@ -59,12 +60,9 @@ try {
     Assert-That ($ups[1] -contains 'api-key3-follow') 'Startup omitted API_KEY3.'
     Assert-That ($ups[1] -contains '--no-deps') 'Starting API_KEY3 must not restart dependencies.'
     Assert-That (@($global:launcherTestWindows | Where-Object { $_ -contains 'api-key3-follow' }).Count -eq 1) 'Missing API_KEY3 log tab.'
-    $paused = @($global:launcherTestCommands | Where-Object { $_ -contains 'stop' })
-    Assert-That ($paused.Count -eq 1) 'Expected legacy strategy stop before startup.'
     foreach ($service in $strategyServices) {
         Assert-That ($ups[0] -contains $service) "Startup omitted $service"
         Assert-That (@($global:launcherTestWindows | Where-Object { $_ -contains $service }).Count -eq 1) "Missing log tab for $service"
-        Assert-That (-not ($paused[0] -contains $service)) "Startup paused $service"
     }
 
     $global:launcherTestCommands.Clear()

@@ -23,7 +23,7 @@ run-windows-services.cmd
 1. 執行 `git pull --ff-only` 拉取目前分支更新；失敗時停止啟動流程，不重啟服務。
 2. 檢查必要檔案與 Docker；群益H3、凱基H3暫停自動啟動，不檢查其 SDK 或帳戶設定。
 3. 必要時啟動 Docker Desktop並等待引擎就緒。
-4. 停止全部 EF 策略與 legacy 整合容器，必要時重新 build，啟動下列 8 個服務。
+4. 必要時重新建置映像，再啟動服務。
 5. 在 Windows Terminal 開各服務的 log 分頁；沒有 Windows Terminal 時改開 PowerShell。
 
 2026-10-18 起，一鍵啟動不再啟動群益H3或凱基H3，也不開啟兩者日誌分頁。
@@ -34,11 +34,6 @@ run-windows-services.cmd
 
 四個永豐策略進入監控迴圈後立即輸出中文心跳，此後每60秒輸出一次，包含台北時間、帳戶標籤、正式／模擬模式、帳本口數及啟動後最近讀取訊號的時間。心跳不查詢券商，不代表即時庫存核對；新訊號讀取、策略啟動及成交通知也同步輸出至日誌。異常時顯示既有的重試／等待核對訊息。
 
-
-`ef-hysteresis-again-strategy` 使用 `API_KEY` / `SECRET_KEY` 的 Shioaji 模擬帳戶（`simulation=True`）；
-`ef-morning-weekend-hedge-strategy` 使用第二組 `API_KEY2` / `SECRET_KEY2`，
-也使用 Shioaji 模擬帳戶（`simulation=True`），不以 `EF_PURE_FLAT_ENABLE_ORDERS` 切換。
-兩套策略移至 `ef-simulation` profile，現在都不自動啟動；程式、設定與紀錄保留。
 
 Windows 一鍵啟動會啟用 `h3-protection`、`h3-shane` 和 `h3-adam` profile，同時啟動 API_KEY、API_KEY2、Shane 與 Adam 的 H3 策略，並為每個策略開啟日誌分頁。API_KEY2 須設定 `H3_PROTECTION_ENABLE_ORDERS=true`。Shane 使用獨立的 `backend-futures-py/h3-shane-use/.env`，須設定 `H3_SHANE_ENABLE_ORDERS=true`，憑證路徑可設為 `CA_PATH=Sinopac_shane.pfx`。Adam 使用獨立的 `backend-futures-py/h3-adam-use/.env`，須設定 `H3_ADAM_ENABLE_ORDERS=true`，憑證路徑可設為 `CA_PATH=Sinopac_adam.pfx`。一鍵停止會停止這四個策略，券商帳戶的現有持倉仍保留。
 
