@@ -18,6 +18,7 @@ sys.path.insert(0, str(BACKEND))
 sys.path.insert(0, str(BASE))
 
 from h_core import Store, TradingError
+from h3_check_schedule import wait_for_checks
 from h3_signal_retry import handle_signal, reconnect_broker
 from console_status import ConsoleStatus
 from runtime import LedgerError, RolloverPause
@@ -98,9 +99,13 @@ def startup_notice(positions, unit):
 
 
 def watch(engine, journals, poll=2):
-    while engine.broker.rollover is not None and not engine.broker.rollover.synchronize():
+    while True:
+        wait_for_checks()
+        if engine.broker.rollover is None or engine.broker.rollover.synchronize():
+            break
         engine.broker.check()
         time.sleep(poll)
+    wait_for_checks()
     inventory = InventoryReporter(engine)
     if inventory.startup(now_local())['status'] != 'success':
         raise TradingError('啟動查倉失敗，重新連線核對')
@@ -111,6 +116,7 @@ def watch(engine, journals, poll=2):
 def watch_loop(engine, journals, poll, inventory):
     console = ConsoleStatus('永豐1 H3／H2')
     while True:
+        wait_for_checks()
         engine.broker.check()
         if engine.broker.rollover is not None and not engine.broker.rollover.synchronize():
             time.sleep(poll)
@@ -127,6 +133,7 @@ def watch_loop(engine, journals, poll, inventory):
             except RolloverPause:
                 break
             journal.offset = next_offset
+        wait_for_checks()
         inventory.daily(now_local())
         time.sleep(poll)
 
@@ -177,6 +184,7 @@ def supervise(store, notify, poll):
     last_notice_at = None
     retry = max(1, min(60, float(os.getenv('H3_RECOVERY_RETRY_SECONDS', '5'))))
     while True:
+        wait_for_checks()
         try:
             run_session(store, notify, poll, journals)
             raise RuntimeError('監控迴圈意外結束')

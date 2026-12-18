@@ -222,7 +222,7 @@ class PortfolioTests(unittest.TestCase):
         self.broker.orders.clear()
         self.cancelled.clear()
         self.broker.startup_position = self.broker.position
-        with patch('monitor_and_trade.watch_loop') as loop:
+        with patch('monitor_and_trade.wait_for_checks'), patch('monitor_and_trade.watch_loop') as loop:
             watch(engine, ())
             loop.assert_called_once()
         self.assertEqual(engine.strategy_positions(), Positions(-1, -1))

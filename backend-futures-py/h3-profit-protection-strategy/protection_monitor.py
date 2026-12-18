@@ -11,6 +11,7 @@ import protection_account as account
 from protection_runtime import ProtectionEngine
 from protection_rollover import ProtectionRollover
 from h_core import Store, TradingError
+from h3_check_schedule import wait_for_checks
 from h3_signal_retry import handle_signal, reconnect_broker
 from console_status import ConsoleStatus
 from runtime import LedgerError, RolloverPause
@@ -90,13 +91,18 @@ def watch(engine, poll=2):
     console = ConsoleStatus('永豐2 H3跟單', account.BROKER_SIMULATION)
     stat = SOURCE.stat()
     offset, identity = stat.st_size, stat.st_ino
-    while not engine.broker.rollover.synchronize():
+    while True:
+        wait_for_checks()
+        if engine.broker.rollover.synchronize():
+            break
         engine.broker.check()
         time.sleep(poll)
+    wait_for_checks()
     engine.broker.startup_position()
     notice = startup_notice(engine)
     engine.notify(notice)
     while True:
+        wait_for_checks()
         engine.broker.check()
         if not engine.broker.rollover.synchronize():
             time.sleep(poll)
@@ -152,6 +158,7 @@ def run_session(store, notify, poll):
 def supervise(store, notify, poll):
     last, last_at = None, 0
     while True:
+        wait_for_checks()
         try:
             run_session(store, notify, poll)
             raise RuntimeError('監控迴圈意外結束')

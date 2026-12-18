@@ -22,6 +22,7 @@ from api_key3_yahoo import yahoo_quote
 from auto_rollover import AutomaticRollover, ROLLOVER_PHASES
 from broker import PyramidBroker
 from ef_trade_runtime import Notifications
+from h3_check_schedule import wait_for_checks
 from h3_signal_retry import handle_signal, reconnect_broker
 from h_core import Store, TradingError
 from reconcile import reconcile_filled_order
@@ -263,6 +264,7 @@ def show_history(curves):
 def watch(engine, journals, poll):
     last_failed_quote = None
     while True:
+        wait_for_checks()
         engine.broker.check()
         if engine.broker.rollover.synchronize():
             engine.broker.subscribe_signal_quotes()
@@ -288,6 +290,7 @@ def watch(engine, journals, poll):
 def run_session(store, notify, config, history, started_at, journals, poll):
     required = [key for (key,) in store.db.execute("SELECT id FROM signals WHERE id GLOB 'h[23]-dual:*'")]
     curves, targets = history.replay(required=required, before_at=started_at)
+    wait_for_checks()
     api, sj = connect(store, config)
     try:
         watchdog = BrokerReconnectWatchdog(float(os.getenv('H3_REENTRY_RECONNECT_TIMEOUT_SECONDS', '120')))
@@ -374,6 +377,7 @@ def main(argv=None):
             poll = max(.1, float(os.getenv('H3_REENTRY_POLL_SECONDS', '0.25')))
             last_notice, last_time = None, 0
             while True:
+                wait_for_checks()
                 try:
                     run_session(store, notify, config, history, started_at, journals, poll)
                 except Exception as exc:
