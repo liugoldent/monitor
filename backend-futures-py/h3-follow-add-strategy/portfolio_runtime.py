@@ -12,7 +12,7 @@ from mdd_sizing import save_sizing
 from net_positions import (Positions, commit_api_key3_signal, net_transition, positions_initialized,
                            read_positions, save_positions)
 from runtime import LedgerError, RolloverPause, signal
-from auto_trade import H2_UNIT
+from order_units import api_key_units
 
 class PortfolioEngine(MddEngine):
     strategy_label = 'H3 回撤加口＋H2 固定口數'
@@ -63,7 +63,7 @@ class PortfolioEngine(MddEngine):
                 return False
             _, direction, _ = candidate
             positions = self.strategy_positions()
-            target = positions.h3 + direction * H2_UNIT
+            target = positions.h3 + direction * api_key_units().h2
             if abs(target) < abs(positions.net) and target * positions.net >= 0:
                 parser = delayed_parser
                 max_message_age = H2_REDUCTION_MAX_MESSAGE_AGE
@@ -94,7 +94,7 @@ class PortfolioEngine(MddEngine):
                     return True
                 quantity, note = plan
             else:
-                quantity = H2_UNIT if source == 'h2' else 0
+                quantity = api_key_units().h2 if source == 'h2' else 0
             after = replace(before, **{source: direction * quantity})
             if source == 'h3' and direction and not self.reconcile_signal_inventory:
                 actual = signal_step(self.broker, 'net_inventory_after_history', read_inventory)
@@ -167,7 +167,7 @@ class PortfolioEngine(MddEngine):
 
 
 class FixedPortfolioEngine(PortfolioEngine):
-    strategy_label = 'H3／H2 各固定一口'
+    strategy_label = 'H3／H2 各固定口數'
     reconcile_signal_inventory = True
 
     def entry_plan(self):

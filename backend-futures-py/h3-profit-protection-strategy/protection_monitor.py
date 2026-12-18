@@ -1,4 +1,4 @@
-"""Account-two single-contract H3 following monitor; no price-based exits."""
+"""Account-two fixed-quantity H3 following monitor; no price-based exits."""
 import argparse
 import json
 import os
@@ -12,6 +12,7 @@ from protection_runtime import ProtectionEngine
 from protection_rollover import ProtectionRollover
 from h_core import Store, TradingError
 from h3_check_schedule import wait_for_checks
+from order_units import api_key2_unit
 from h3_signal_retry import handle_signal, reconnect_broker
 from console_status import ConsoleStatus
 from runtime import LedgerError, RolloverPause
@@ -183,9 +184,10 @@ def main(argv=None):
     parser.add_argument('--check-config', action='store_true')
     args = parser.parse_args(argv)
     load_env()
+    unit = api_key2_unit()
     check_config()
     if args.check_config:
-        print(f'永豐2 H3跟單設定通過；simulation={account.BROKER_SIMULATION}；通知使用 DISCORD_H3_TP_WEBHOOK_URL；未登入、未送單。')
+        print(f'永豐2 H3 固定 {unit} 口，跟單設定通過；simulation={account.BROKER_SIMULATION}；通知使用 DISCORD_H3_TP_WEBHOOK_URL；未登入、未送單。')
         return
     if os.getenv('H3_PROTECTION_ENABLE_ORDERS', '').lower() != 'true':
         raise ValueError('尚未啟用永豐2委託：H3_PROTECTION_ENABLE_ORDERS 必須明確設為 true')

@@ -12,7 +12,7 @@ from h_core import Store
 from runtime import Engine
 from broker import PyramidBroker
 from strategy import State
-from auto_trade import POSITION_UNIT
+from order_units import api_key_units, Units
 from auto_rollover import AutomaticRollover
 
 
@@ -127,8 +127,19 @@ class ConfiguredUnitTests(unittest.TestCase):
         self.assertTrue(broker.valid_transition(8, -8, 'flatten', 0))
         self.assertFalse(broker.valid_transition(8, -1, 'flatten', 0))
 
-    def test_production_base_unit(self):
-        self.assertEqual(POSITION_UNIT, 1)
+    @patch.dict('os.environ', {}, clear=True)
+    def test_defaults_invalid_values_and_startup_snapshot(self):
+        import os
+        api_key_units.cache_clear()
+        self.addCleanup(api_key_units.cache_clear)
+        self.assertEqual(api_key_units(), Units(1, 1))
+        os.environ['API_KEY_H3_UNIT'] = '5'
+        self.assertEqual(api_key_units(), Units(1, 1))
+        api_key_units.cache_clear()
+        for value in ('', '0', '-1', '1.5', 'abc'):
+            os.environ['API_KEY_H2_UNIT'] = value
+            with self.assertRaisesRegex(ValueError, 'API_KEY_H2_UNIT'):
+                api_key_units()
 
     def test_rollover_preserves_larger_round(self):
         rollover = AutomaticRollover.__new__(AutomaticRollover)

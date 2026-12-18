@@ -20,7 +20,8 @@ from runtime import Engine
 from shane_runtime import ShaneEngine
 from protection_runtime import ProtectionEngine
 from protection_rollover import ProtectionRollover
-from protection_account import POSITION_UNIT, ProtectionBroker
+from protection_account import ProtectionBroker
+from order_units import api_key2_unit
 from recovery_sizing import RecoverySizing
 
 
@@ -210,11 +211,24 @@ class SignalFlattenTests(unittest.TestCase):
                                                   loss_streak=0, boosted=True))
         self.assertEqual(sizing.quantity(1), 3)
 
+    @patch.dict('os.environ', API_KEY2_H3_UNIT='3')
+    def test_protection_flattens_actual_before_configured_entry(self):
+        api_key2_unit.cache_clear()
+        self.addCleanup(api_key2_unit.cache_clear)
+        store = Store(':memory:')
+        self.addCleanup(store.db.close)
+        broker = Broker()
+        broker.unit = api_key2_unit()
+        broker.actual = 2
+        engine = ProtectionEngine(store, broker, 'TMFK6')
+        engine.on_signal(self.event(1, -1))
+        self.assertEqual(broker.orders, [('flatten', 2, 0), ('entry', 0, -3)])
+
     def test_protection_legacy_losses_and_open_size_do_not_increase_new_entry(self):
         store = Store(':memory:')
         self.addCleanup(store.db.close)
         broker = Broker()
-        broker.unit = POSITION_UNIT
+        broker.unit = api_key2_unit()
         engine = ProtectionEngine(store, broker, 'TMFK6')
         old_sizing = RecoverySizing()
         for _ in range(6):

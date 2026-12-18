@@ -14,7 +14,19 @@ Relay、MXF、Webhook、Cloudflare 與本策略共 5 個服務；EF、群益、�
 
 ## API_KEY 同帳號 H3／H2
 
-H2 與 H3 各固定 1 口。H3 收到空手訊號時，H3 目標歸零。
+三個帳號共用 `backend-futures-py/.env`，各服務啟動時只讀取自己的口數。已設定的程序環境變數優先。未設定時預設 1 口，空值或非正整數會阻止該服務啟動。修改後需重新啟動對應服務才會生效。
+
+```dotenv
+API_KEY_H2_UNIT=1
+API_KEY_H3_UNIT=1
+API_KEY2_H3_UNIT=1
+API_KEY3_H2_UNIT=1
+API_KEY3_H3_UNIT=1
+```
+
+以上為每個策略的目標口數。淨額下單時，翻倉委託可能大於單一策略的口數。API_KEY2 只跟 H3，沿用先全平再進場的流程。API_KEY3 的歷史條件仍以單口計算，詳見 [API_KEY3.md](API_KEY3.md)。
+
+API_KEY 的 H2 與 H3 各用自己的固定口數。H3 收到空手訊號時，H3 目標歸零。
 
 - H3 沿用原雙訊號源及訊號時效。H2 每 0.25 秒優先唯讀查詢
   Concords 的「浩克2V3」部位通知，並以可信 Telegram 發送者的通知備援。獨立的 H2

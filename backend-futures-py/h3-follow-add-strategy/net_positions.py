@@ -4,6 +4,7 @@ import json
 
 from api_key3_history import Curve
 from h_core import TradingError
+from order_units import api_key3_units
 
 
 @dataclass(frozen=True)
@@ -15,6 +16,10 @@ class Positions:
         if type(self.h3) is not int or type(self.h2) is not int:
             raise TradingError('H3／H2 部位帳本無效')
         return self
+
+    def valid_key3_size(self):
+        units = api_key3_units()
+        return abs(self.h2) in (0, units.h2) and abs(self.h3) in (0, units.h3)
 
     @property
     def net(self):
@@ -83,7 +88,7 @@ def net_transition(store, payload):
                 or trigger.startswith(('h2-tg:', 'h2-dual:')) != (source == 'h2')
                 or (source == 'h3' and not h2_unchanged)
                 or (source == 'h2' and not h3_unchanged)
-                or (api_key3 and any(abs(q) > 1 for q in (before.h2, before.h3, after.h2, after.h3)))
+                or (api_key3 and not (before.valid_key3_size() and after.valid_key3_size()))
                 or before != read_positions(store)
                 or type(previous) is not int or type(strategy_previous) is not int
                 or strategy_previous != before.net or target != after.net

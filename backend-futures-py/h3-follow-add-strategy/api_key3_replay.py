@@ -8,6 +8,7 @@ from api_key3_history import Curve, stamp
 from h2_trade_history import SIDES, TAIPEI, read_entry_prices, read_trade_corrections
 from h_signal import parse_h2_dual_signal, parse_h2_signal
 from net_positions import Positions
+from order_units import api_key3_units
 from runtime import LedgerError, signal
 from signal_journal import SignalJournal
 from strategy import number
@@ -70,6 +71,12 @@ def replay_trades(h2_events, h3_events):
     if not all(curve.closed for curve in curves.values()):
         raise LedgerError('API_KEY3 缺少已平倉歷史')
     return curves, targets
+
+
+def order_targets(directions):
+    # Historical curves and eligibility always use one contract per strategy.
+    units = api_key3_units()
+    return Positions(h2=directions.h2 * units.h2, h3=directions.h3 * units.h3)
 
 
 class RoutedHistory:
@@ -207,7 +214,7 @@ class RoutedHistory:
             curves, targets = advance(curves, targets, leg, direction, trade_at, quote,
                                       observed=observed, entry_price=entry_price)
             if match:
-                return curves, before, targets
+                return curves, order_targets(before), order_targets(targets)
         if through is not None:
             raise LedgerError('API_KEY3 有效訊號缺少可核對的歷史紀錄')
-        return curves, targets
+        return curves, order_targets(targets)

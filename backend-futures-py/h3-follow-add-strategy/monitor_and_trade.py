@@ -1,4 +1,4 @@
-"""API_KEY fixed single-contract H3 and H2 following."""
+"""API_KEY fixed-quantity H3 and H2 following."""
 from __future__ import annotations
 
 import argparse
@@ -19,6 +19,7 @@ sys.path.insert(0, str(BASE))
 
 from h_core import Store, TradingError
 from h3_check_schedule import wait_for_checks
+from order_units import api_key_units
 from h3_signal_retry import handle_signal, reconnect_broker
 from console_status import ConsoleStatus
 from runtime import LedgerError, RolloverPause
@@ -94,7 +95,7 @@ def check_config():
 def startup_notice(positions, unit):
     return ('【API_KEY｜H3／H2 跟單啟動｜實盤】\n'
             f'H3 {position_text(positions.h3)}｜固定 {unit} 口\n'
-            f'H2 {position_text(positions.h2)}｜固定 {auto_trade.H2_UNIT} 口\n'
+            f'H2 {position_text(positions.h2)}｜固定 {api_key_units().h2} 口\n'
             f'策略目標淨部位 {position_text(positions.net)}')
 
 
@@ -159,7 +160,7 @@ def run_session(store, notify, poll, journals):
                                allow_pending=rollover_pending, close_all_months=False)
         broker.reconnect_for_signal = lambda: reconnect_broker(
             broker, auto_trade.close_broker_session, auto_trade.initialize_broker_session)
-        broker.unit = auto_trade.H3_UNIT
+        broker.unit = api_key_units().h3
         symbol = ledger_symbol(store, auto_trade.shared.tmf_contract_code(api))
         broker.contract_code = symbol
         if not positions_initialized(store):
@@ -212,9 +213,10 @@ def main(argv=None):
     parser.add_argument('--check-config', action='store_true', help='只檢查本機設定，不登入、不下單')
     args = parser.parse_args(argv)
     load_env()
+    api_key_units()
     check_config()
     if args.check_config:
-        print(f'API_KEY｜H3 固定 {auto_trade.H3_UNIT} 口｜H2 固定 {auto_trade.H2_UNIT} 口')
+        print(f'API_KEY｜H3 固定 {api_key_units().h3} 口｜H2 固定 {api_key_units().h2} 口')
         print('API_KEY H3／H2 本機設定通過；本次未登入、未送單。', flush=True)
         return
     from filelock import FileLock

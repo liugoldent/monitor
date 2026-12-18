@@ -33,8 +33,8 @@ class ConditionalPortfolio(PortfolioEngine):
 
     def strategy_positions(self):
         positions = super().strategy_positions()
-        if any(abs(q) > 1 for q in (positions.h2, positions.h3)):
-            raise LedgerError('API_KEY3 策略口數超過單邊各 1 口')
+        if not positions.valid_key3_size():
+            raise LedgerError('API_KEY3 帳本口數與 H2／H3 設定不符，請核對原設定與持倉')
         return positions
 
     def notify_net(self, payload, note):

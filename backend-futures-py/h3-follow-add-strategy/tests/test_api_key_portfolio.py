@@ -13,6 +13,7 @@ import test_configured_unit as fixture
 from h_core import Store, TradingError
 from h_signal import parse_h2_signal
 from monitor_and_trade import watch
+from order_units import api_key_units
 from net_positions import Positions, read_positions
 from portfolio_runtime import FixedPortfolioEngine, PortfolioEngine
 from reconcile import reconcile_filled_order
@@ -46,6 +47,19 @@ class PortfolioTests(unittest.TestCase):
     def portfolio(self):
         self.engine = PortfolioEngine(self.store, self.broker, 'TMFK6')
         return self.engine
+
+    @patch.dict('os.environ', API_KEY_H2_UNIT='2', API_KEY_H3_UNIT='3')
+    def test_fixed_units_net_and_reverse_independently(self):
+        api_key_units.cache_clear()
+        self.addCleanup(api_key_units.cache_clear)
+        self.broker.unit = api_key_units().h3
+        engine = FixedPortfolioEngine(self.store, self.broker, 'TMFK6')
+        engine.on_signal(self.event('1', 1))
+        engine.on_signal(telegram(-1))
+        engine.on_signal(telegram(1, 2))
+        engine.on_signal(self.event('2', 0))
+        self.assertEqual(self.broker.orders, [('net', 3, 3), ('net', -2, 1),
+                                              ('net', 4, 5), ('net', -3, 2)])
 
     def test_netting_h3_plus_two_h2_short_then_reverse(self):
         engine = self.portfolio()

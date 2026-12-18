@@ -19,12 +19,13 @@ from api_key3_monitor import Key3Broker, LiveTrades, connect
 from api_key3_peer_fills import confirmed_fill
 from api_key3_replay import RoutedHistory, SnapshotUnavailable, replay_trades
 from api_key3_strategy import ConditionalPortfolio
+from order_units import api_key3_units
 from api_key3_yahoo import yahoo_quote
 from h2_trade_history import TradeCorrection
 from h_core import Store, TradingError
 from net_positions import Positions, save_positions
 from reconcile import reconcile_filled_order
-from runtime import RolloverPause
+from runtime import LedgerError, RolloverPause
 import shioaji_tmf_target as shared
 
 
@@ -220,6 +221,36 @@ class ConditionalTests(unittest.TestCase):
         self.assertEqual(self.broker.orders, [(-1, -1)])
         self.emit(engine, 'h3', 1, 65, 18000)
         self.assertEqual(self.broker.orders, [(-1, -1), (1, 0)])
+
+    @patch.dict(os.environ, API_KEY3_H2_UNIT='2', API_KEY3_H3_UNIT='3')
+    def test_units_scale_orders_only_and_restart_does_not_resize(self):
+        api_key3_units.cache_clear()
+        self.addCleanup(api_key3_units.cache_clear)
+        engine = self.engine()
+        self.emit(engine, 'h3', -1, 1, 19625)
+        self.emit(engine, 'h3', 1, 2, 20000)
+        self.assertEqual(engine.curves()['h3'].drawdown, 750)
+        self.emit(engine, 'h2', -1, 2, 20000)
+        self.emit(engine, 'h2', 1, 3, 19700)
+        self.assertEqual(engine.strategy_positions(), Positions(h3=3, h2=2))
+        self.assertFalse(Positions(h3=2, h2=3).valid_key3_size())
+        restarted = self.engine()
+        self.assertEqual(self.broker.orders, [(3, 3), (2, 5)])
+        self.emit(restarted, 'h3', -1, 4, 20750)
+        self.assertEqual(self.broker.orders[-1], (-5, 0))
+
+    @patch.dict(os.environ, API_KEY3_H3_UNIT='1')
+    def test_changed_unit_blocks_restart_with_open_leg(self):
+        api_key3_units.cache_clear()
+        self.addCleanup(api_key3_units.cache_clear)
+        engine = self.engine()
+        self.emit(engine, 'h3', -1, 1, 19625)
+        self.emit(engine, 'h3', 1, 2, 20000)
+        os.environ['API_KEY3_H3_UNIT'] = '2'
+        api_key3_units.cache_clear()
+        with self.assertRaisesRegex(LedgerError, '帳本口數'):
+            self.engine()
+        self.assertEqual(self.broker.orders, [(1, 1)])
 
     def test_cross_entry_requires_later_timestamp_and_recovery_clears_both_legs(self):
         engine = self.engine()

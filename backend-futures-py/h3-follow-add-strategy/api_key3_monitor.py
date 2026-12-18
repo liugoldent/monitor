@@ -23,6 +23,7 @@ from auto_rollover import AutomaticRollover, ROLLOVER_PHASES
 from broker import PyramidBroker
 from ef_trade_runtime import Notifications
 from h3_check_schedule import wait_for_checks
+from order_units import api_key3_units
 from h3_signal_retry import handle_signal, reconnect_broker
 from h_core import Store, TradingError
 from reconcile import reconcile_filled_order
@@ -301,7 +302,7 @@ def run_session(store, notify, config, history, started_at, journals, poll):
             backup = RUNTIME / f'before_recovery_{time.time_ns()}.sqlite'
             reconcile_filled_order(store, api, backup, RECORDS, allow_rejected=True)
         broker = Key3Broker(api, sj, store, watchdog, records=RECORDS, allow_pending=rollover_pending)
-        broker.unit = 1
+        broker.unit = api_key3_units().h3
         broker.reconnect_for_signal = lambda: reconnect_broker(
             broker, lambda: logout(broker.api), lambda: connect(store, config)[0])
         symbol = ledger_symbol(store, shared.tmf_contract_code(api))
@@ -329,6 +330,8 @@ def main(argv=None):
     parser.add_argument('--h3-history', type=Path, help='TradingView H3 逐筆匯出 CSV')
     args = parser.parse_args(argv)
     load_env(BACKEND / '.env')
+    units = api_key3_units()
+    print(f'API_KEY3｜H2 條件跟單 {units.h2} 口｜H3 條件跟單 {units.h3} 口')
     config = credentials()
     started_at = time.time()
     h2_path = args.h2_history or seed_path()
