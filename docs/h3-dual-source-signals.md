@@ -69,7 +69,31 @@ Router 和兩策略預設輪詢均為0.25秒，這是檢查頻率，不是成交
 參數為 `H3_SIGNAL_POLL_SECONDS`、`H3_REENTRY_POLL_SECONDS`、`H3_PROTECTION_POLL_SECONDS`。
 健康表示程序仍在輪詢且至少一個來源可讀，不代表 TG 上游或康和伺服器一定正常。
 
+## H2、H3 來源異常通知
+
+兩個 Router 保持網路隔離，分別在健康檔記錄每個來源的首次失敗時間。遇到 SQLite 錯誤時，
+健康檔與來源紀錄會保留 Python 驅動提供的 `sqlite_errorname`、`sqlite_errorcode`。
+若驅動沒有提供詳細代碼，欄位為 null。恢復時來源紀錄會寫入持續秒數。
+
+Telegram Relay 每 0.2 秒讀取兩份健康檔，並檢查 Telethon 的連線狀態。
+通知使用既有 `DISCORD_SIX_STRATEGY_WEBHOOK_URL`，不寫入交易訊號檔。
+
+- 單一來源連續異常滿 3 秒，每個策略警告一次。較短的 SQLite 異常僅保留本機紀錄。
+- 同一策略的兩個來源同時異常，偵測到就排入緊急通知，不等 3 秒。
+- 已警告的來源恢復時，通知持續時間，並列出仍異常的來源。
+- 健康檔 10 秒未更新或無法讀取，發送獨立的逾時及恢復通知。
+
+送達結果保存在 `telegram-relay-records/h2_signal_alerts.jsonl` 與 `h3_signal_alerts.jsonl`。
+Relay 停止期間無法通知，Discord 中斷也可能導致送達失敗。健康檔為輪詢快照，兩次檢查間
+已恢復的短暫異常可能只留在來源紀錄。連線正常不代表上游一定有發送訊號。
+
+首次部署需讓 Compose 套用 Relay 的新唯讀掛載，並重新載入兩個 Router 的程式。
+只重新啟動舊 Relay 容器不會新增掛載。可從 Relay 日誌確認「H2／H3 訊號健康監控啟動」。
+
 ## 測試
+
+在 `backend-futures-py` 執行 `python -m unittest discover -s tests -p test_signal_health_alerts.py`，
+可離線測試異常門檻、恢復通知、SQLite 詳細代碼與 Discord 發送失敗。
 
 `test_h3_signal_router.py` 使用暫存資料庫與假券商，涵蓋本機優先、TG延遲21秒、來源故障、
 資料庫鎖住、舊方向延遲抵達、反向／空手、重啟、outbox復原及雙策略各自去重。

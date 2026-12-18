@@ -125,6 +125,8 @@ class Router:
         ''')
         self.db.commit()
         self.errors = {}
+        self.error_since = {}
+        self.sqlite_errors = {}
         self.published_seq = None
         self.flush()
 
@@ -302,13 +304,25 @@ class Router:
                 poll(now)
             except (OSError, sqlite3.Error, RuntimeError) as exc:
                 error = type(exc).__name__ + ': ' + str(exc)
-                if self.errors.get(name) != error:
-                    self.audit('source_error', source_kind=name, error=error)
-                    print(f'{self.strategy.upper()} {name}: {error}', flush=True)
+                self.error_since.setdefault(name, now.isoformat())
+                details = {}
+                if isinstance(exc, sqlite3.Error):
+                    details = dict(sqlite_errorcode=getattr(exc, 'sqlite_errorcode', None),
+                                   sqlite_errorname=getattr(exc, 'sqlite_errorname', None))
+                if self.errors.get(name) != error or self.sqlite_errors.get(name, {}) != details:
+                    self.audit('source_error', source_kind=name, error=error, **details)
+                    print(f'{self.strategy.upper()} {name}: {error} {details}', flush=True)
                 self.errors[name] = error
+                if details:
+                    self.sqlite_errors[name] = details
+                else:
+                    self.sqlite_errors.pop(name, None)
             else:
                 if self.errors.pop(name, None):
-                    self.audit('source_recovered', source_kind=name)
+                    since = self.error_since.pop(name)
+                    self.sqlite_errors.pop(name, None)
+                    self.audit('source_recovered', source_kind=name, error_since=since,
+                               duration_seconds=round((now - datetime.fromisoformat(since)).total_seconds(), 3))
             self.flush()
         self.status(now)
 
@@ -316,6 +330,7 @@ class Router:
         path = self.directory / f'{self.strategy}_signal_health.json'
         temporary = path.with_suffix('.tmp')
         temporary.write_text(json.dumps(dict(checked_at=now.isoformat(), errors=self.errors,
+            error_since=self.error_since, sqlite_errors=self.sqlite_errors,
             local_cursor=self.get('local_cursor'), last_signal=self.get('last_signal'))), encoding='utf-8')
         temporary.replace(path)
 

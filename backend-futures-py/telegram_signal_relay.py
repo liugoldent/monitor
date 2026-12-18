@@ -805,6 +805,16 @@ async def telegram_message_handler(event) -> None:
     await relay_to_discord(base_record, discord_content)
 
 
+async def monitor_signal_health() -> None:
+    # A legacy container may still lack the new bind mount. Keep receiving TG.
+    try:
+        from signal_monitor.health_alerts import monitor
+        await monitor(RECORDS_DIR, client.is_connected,
+                      lambda text: send_discord_notice(RELAY_WEBHOOK_URL, text))
+    except Exception as exc:
+        print(f"訊號健康監控未運行，請檢查部署與掛載：{type(exc).__name__}", flush=True)
+
+
 async def relay_main() -> None:
     print("=== Telegram H/EF 原始訊號接收與 Discord 轉送服務 ===")
     print(f"記錄檔: {EVENT_LOG_PATH}")
@@ -819,6 +829,7 @@ async def relay_main() -> None:
     startup_notifications_sent = os.getenv("TELEGRAM_RELAY_SKIP_STARTUP_NOTICE") == "1"
     watcher = asyncio.create_task(monitor_consultant_signal_log())
     history = asyncio.create_task(monitor_trade_history())
+    health = asyncio.create_task(monitor_signal_health())
     try:
         while True:
             try:
@@ -839,7 +850,8 @@ async def relay_main() -> None:
     finally:
         watcher.cancel()
         history.cancel()
-        await asyncio.gather(watcher, history, return_exceptions=True)
+        health.cancel()
+        await asyncio.gather(watcher, history, health, return_exceptions=True)
 
 
 def main() -> None:

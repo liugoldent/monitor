@@ -71,6 +71,7 @@ services:
       CONSULTANT_SIGNAL_LOG_ENCODING: ${CONSULTANT_SIGNAL_LOG_ENCODING:-cp950}
     volumes:
       - ./backend-futures-py/telegram_signal_relay.py:/app/backend-futures-py/telegram_signal_relay.py:ro
+      - ./backend-futures-py/signal_monitor:/app/backend-futures-py/signal_monitor:ro
       - ./backend-futures-py/h2_trade_history.py:/app/backend-futures-py/h2_trade_history.py:ro
       - ./backend-futures-py/strategy_trade_sync.py:/app/backend-futures-py/strategy_trade_sync.py:ro
       - ./backend-futures-py/rollover_points.py:/app/backend-futures-py/rollover_points.py:ro
