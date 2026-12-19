@@ -39,7 +39,7 @@ class CheckScheduleTests(unittest.TestCase):
     def test_ready_loops_use_their_own_notifier(self):
         for monitor, account in [(monitor_and_trade, 'API_KEY'), (protection_monitor, 'API_KEY2'),
                                  (api_key3_monitor, 'API_KEY3')]:
-            engine = Mock()
+            engine = Mock(account_label=account)
             schedule._pending_resume = datetime(2026, 12, 18, 8, 30)
             engine.broker.check.side_effect = [None, StopIteration]
             with self.subTest(account=account), patch.object(schedule, 'now_local',
@@ -50,9 +50,11 @@ class CheckScheduleTests(unittest.TestCase):
                     if monitor is monitor_and_trade:
                         monitor.watch_loop(engine, (), .25, Mock())
                     elif monitor is protection_monitor:
-                        engine.state.return_value.expected = 0
-                        engine.broker.unit = 1
-                        monitor.watch(engine)
+                        with patch('monitor_and_trade.InventoryReporter') as reporter, \
+                                patch.object(monitor, 'startup_notice', return_value='startup'), \
+                                patch('monitor_and_trade.ConsoleStatus'):
+                            reporter.return_value.startup.return_value = {'status': 'success'}
+                            monitor.watch(engine, ())
                     else:
                         monitor.watch(engine, (), .25)
                 messages = [c.args[0] for c in engine.notify.call_args_list if '已恢復訊號監控' in c.args[0]]
@@ -60,7 +62,7 @@ class CheckScheduleTests(unittest.TestCase):
                 self.assertIn('【' + account + '｜', messages[0])
 
     def test_all_monitors_resume_before_checking_broker(self):
-        for monitor, args in [(monitor_and_trade, ((),)), (protection_monitor, ()),
+        for monitor, args in [(monitor_and_trade, ((),)), (protection_monitor, ((),)),
                               (api_key3_monitor, ((), .25))]:
             engine = Mock()
             broker = engine.broker

@@ -7,7 +7,7 @@ from protection_bootstrap import BACKEND
 import shioaji_tmf_target as shared
 from broker import PyramidBroker
 from h_core import TradingError
-from order_units import api_key2_unit
+from order_units import api_key2_units
 from h3_signal_retry import signal_step
 from trade_records import entry_record
 from protection_policy import number
@@ -74,7 +74,7 @@ class ProtectionBroker(PyramidBroker):
     account_label = 'API_KEY2'
 
     def __init__(self, *args, **kwargs):
-        self.unit = api_key2_unit()
+        self.unit = api_key2_units().h3
         self.confirmed_price = None
         super().__init__(*args, **kwargs)
 

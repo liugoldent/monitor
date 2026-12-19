@@ -570,6 +570,10 @@ class AccountIsolationTests(unittest.TestCase):
                         self.assertIsNone(confirmed_fill(path, source, 'h3-dual:2', -1, at, 'TMFL6', 10))
                         self.assertIsNone(confirmed_fill(path, source, key, 1, at, 'TMFL6', 10))
                         self.assertIsNone(confirmed_fill(path, source, key, -1, at, 'TMFA7', 10))
+                    with db:
+                        db.execute("DELETE FROM audit WHERE event='protection_confirmed'")
+                    self.assertEqual(confirmed_fill(path, 'api_key2_fill', key, -1, at, 'TMFL6', 10),
+                                     ('TMFL6', 42001, at + 2, at + 3, 'api_key2_fill'))
                     clock.return_value = at + 13
                     self.assertIsNone(confirmed_fill(path, 'api_key_fill', key, -1, at, 'TMFL6', 10))
                     clock.return_value = at + 3

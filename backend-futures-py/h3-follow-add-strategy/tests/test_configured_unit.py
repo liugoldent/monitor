@@ -136,7 +136,7 @@ class ConfiguredUnitTests(unittest.TestCase):
         os.environ['API_KEY_H3_UNIT'] = '5'
         self.assertEqual(api_key_units(), Units(1, 1))
         api_key_units.cache_clear()
-        for value in ('', '0', '-1', '1.5', 'abc'):
+        for value in ('', '-1', '1.5', 'abc'):
             os.environ['API_KEY_H2_UNIT'] = value
             with self.assertRaisesRegex(ValueError, 'API_KEY_H2_UNIT'):
                 api_key_units()

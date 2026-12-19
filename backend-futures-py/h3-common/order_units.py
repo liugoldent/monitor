@@ -4,10 +4,10 @@ from functools import cache
 import os
 
 
-def _unit(name):
-    raw = os.getenv(name, '1').strip()
-    if not raw.isascii() or not raw.isdecimal() or int(raw) < 1:
-        raise ValueError(f'{name} 必須是正整數')
+def _unit(name, *, minimum=1, default='1'):
+    raw = os.getenv(name, default).strip()
+    if not raw.isascii() or not raw.isdecimal() or int(raw) < minimum:
+        raise ValueError(f'{name} 必須是整數且至少為 {minimum}')
     return int(raw)
 
 
@@ -16,15 +16,24 @@ class Units:
     h2: int
     h3: int
 
+    def signal_sources(self, h3_path, h2_path):
+        return [(path, route) for path, route, size in (
+            (h3_path, 'h', self.h3), (h2_path, 'h2', self.h2)) if size]
+
+
+def _fixed_units(account, *, h2_default):
+    return Units(_unit(f'{account}_H2_UNIT', minimum=0, default=h2_default),
+                 _unit(f'{account}_H3_UNIT', minimum=0))
+
 
 @cache
 def api_key_units():
-    return Units(_unit('API_KEY_H2_UNIT'), _unit('API_KEY_H3_UNIT'))
+    return _fixed_units('API_KEY', h2_default='1')
 
 
 @cache
-def api_key2_unit():
-    return _unit('API_KEY2_H3_UNIT')
+def api_key2_units():
+    return _fixed_units('API_KEY2', h2_default='0')
 
 
 @cache

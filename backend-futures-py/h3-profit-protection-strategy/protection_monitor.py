@@ -1,26 +1,33 @@
-"""Account-two fixed-quantity H3 following monitor; no price-based exits."""
+"""Account-two fixed-quantity H3/H2 following monitor; no price-based exits."""
 import argparse
+from datetime import datetime
 import json
 import os
 import time
 
 import protection_bootstrap
 from protection_bootstrap import BASE, BACKEND
-from protection_account import ProtectionBroker
+from broker import PyramidBroker
+from portfolio_runtime import FixedPortfolioEngine
+from monitor_and_trade import watch as watch_portfolio
+from signal_journal import SignalJournal
+from net_positions import positions_initialized
+from reconcile import reconcile_filled_order
 import protection_account as account
 from protection_runtime import ProtectionEngine
 from protection_rollover import ProtectionRollover
 from h_core import Store, TradingError
-from h3_check_schedule import notify_resumed, wait_for_checks
-from order_units import api_key2_unit
-from h3_signal_retry import handle_signal, reconnect_broker
+from h3_check_schedule import wait_for_checks
+from order_units import api_key2_units
+from h3_signal_retry import reconnect_broker
 from console_status import ConsoleStatus
-from runtime import LedgerError, RolloverPause
+from runtime import LedgerError
 from rollover import ledger_symbol
-from auto_rollover import ROLLOVER_PHASES
+from auto_rollover import AutomaticRollover, ROLLOVER_PHASES
 from ef_trade_runtime import Notifications, position_text
 from shioaji_reconnect_watchdog import BrokerReconnectWatchdog
 
+H2_SOURCE = BACKEND / 'telegram-relay-records/h2_signal_events.jsonl'
 SOURCE = BACKEND / 'telegram-relay-records/h3_signal_events.jsonl'
 
 
@@ -76,93 +83,81 @@ def check_config():
     for key in ('API_KEY', 'API_KEY3'):
         if os.getenv(key) and os.getenv(key) == os.getenv('API_KEY2'):
             raise ValueError('API_KEY2 與其他帳戶金鑰相同，停止設定檢查')
-    if not SOURCE.is_file():
-        raise ValueError('缺少輸入檔：'+SOURCE.name)
+    for path, _ in signal_sources():
+        if not path.is_file():
+            raise ValueError('缺少輸入檔：'+path.name)
     check_legacy()
 
 
+class AccountTwoEngine(FixedPortfolioEngine):
+    account_label = 'API_KEY2'
+    units = staticmethod(api_key2_units)
+    simulation = account.BROKER_SIMULATION
+
+
+class AccountTwoBroker(PyramidBroker):
+    account_label = 'API_KEY2'
+
+
+def signal_sources():
+    return api_key2_units().signal_sources(SOURCE, H2_SOURCE)
+
+
 def startup_notice(engine):
-    state = engine.state()
+    positions = engine.strategy_positions()
+    units = engine.units()
     mode = '模擬' if account.BROKER_SIMULATION else '實盤'
-    return (f'【API_KEY2｜H3 跟單啟動｜{mode}】\n'
-            f'帳本 {position_text(state.expected)}｜H3 固定 {engine.broker.unit} 口')
+    return (f'【API_KEY2｜H3／H2 跟單啟動｜{mode}】\n'
+            f'H3 {position_text(positions.h3)}｜固定 {units.h3} 口\n'
+            f'H2 {position_text(positions.h2)}｜固定 {units.h2} 口\n'
+            f'策略目標淨部位 {position_text(positions.net)}')
 
 
-def watch(engine, poll=2):
-    console = ConsoleStatus('永豐2 H3跟單', account.BROKER_SIMULATION)
-    stat = SOURCE.stat()
-    offset, identity = stat.st_size, stat.st_ino
-    while True:
-        wait_for_checks()
-        if engine.broker.rollover.synchronize():
-            break
-        engine.broker.check()
-        time.sleep(poll)
-    wait_for_checks()
-    engine.broker.startup_position()
-    notice = startup_notice(engine)
-    engine.notify(notice)
-    while True:
-        wait_for_checks()
-        engine.broker.check()
-        if not engine.broker.rollover.synchronize():
-            time.sleep(poll)
-            continue
-        console.heartbeat(engine)
-        stat = SOURCE.stat()
-        if stat.st_ino != identity or stat.st_size < offset:
-            raise TradingError('Relay訊號檔被替換或截斷，停止核對')
-        with SOURCE.open('rb') as f:
-            f.seek(offset)
-            notify_resumed(engine.notify, 'API_KEY2｜H3')
-            while True:
-                before = offset
-                raw = f.readline()
-                if not raw or not raw.endswith(b'\n'):
-                    break
-                offset = f.tell()
-                try:
-                    event = json.loads(raw)
-                except (ValueError, UnicodeError):
-                    continue
-                try:
-                    console.received(event)
-                    handle_signal(engine, event)
-                except RolloverPause:
-                    offset = before
-                    break
-        time.sleep(poll)
+def watch(engine, journals, poll=2):
+    watch_portfolio(engine, journals, poll, notice=startup_notice, console_label='永豐2 H3／H2')
 
 
-def run_session(store, notify, poll):
+def run_session(store, notify, poll, journals):
     try:
         check_legacy()
         pending = store.pending()
         roll_pending = bool(pending and pending.get('phase') in ROLLOVER_PHASES)
-        if pending and not roll_pending:
-            raise LedgerError('永豐2有未確認委託；保留原委託與停利計畫，須核對，不重送')
+        if pending and not roll_pending and pending.get('phase') != 'net':
+            raise LedgerError('永豐2有舊版未確認委託，須核對，不重送')
         api, sj = account.initialize()
         watchdog = BrokerReconnectWatchdog(120)
         api.set_event_callback(watchdog.on_event)
-        broker = ProtectionBroker(api, sj, store, watchdog, records=RECORDS,
-                                  allow_pending=roll_pending, close_all_months=True)
+        if pending and not roll_pending:
+            backup = RUNTIME / ('api_key2.before_recovery_' + datetime.now().strftime('%Y%m%d_%H%M%S_%f') + '.sqlite')
+            evidence = reconcile_filled_order(store, api, backup, RECORDS, allow_rejected=True)
+            if evidence.get('rejected'):
+                notify('【API_KEY2｜H3／H2】原委託已確認零成交，等待新訊號。')
+        broker = AccountTwoBroker(api, sj, store, watchdog, records=RECORDS, allow_pending=roll_pending)
+        broker.unit = api_key2_units().h3
         broker.reconnect_for_signal = lambda: reconnect_broker(
             broker, account.close, lambda: account.initialize()[0])
         symbol = ledger_symbol(store, account.shared.tmf_contract_code(api))
-        broker.contract_code = symbol
-        engine = ProtectionEngine(store, broker, symbol, notify)
-        broker.rollover = ProtectionRollover(engine, RUNTIME, follow_external_rollover=True)
-        watch(engine, poll)
+        if not positions_initialized(store):
+            legacy = ProtectionEngine(store, broker, symbol, notify)
+            rollover = ProtectionRollover(legacy, RUNTIME, follow_external_rollover=True)
+            plan = rollover.plan()
+            if plan and plan.get('stage') != 'done':
+                rollover.synchronize()
+            symbol = legacy.symbol
+        engine = AccountTwoEngine(store, broker, symbol, notify)
+        broker.rollover = AutomaticRollover(engine, RUNTIME, follow_external_rollover=True)
+        watch(engine, journals, poll)
     finally:
         account.close()
 
 
 def supervise(store, notify, poll):
+    journals = tuple(SignalJournal(path, route) for path, route in signal_sources())
     last, last_at = None, 0
     while True:
         wait_for_checks()
         try:
-            run_session(store, notify, poll)
+            run_session(store, notify, poll, journals)
             raise RuntimeError('監控迴圈意外結束')
         except Exception as exc:
             # Do not put provider exceptions (possibly credentials) in notices.
@@ -171,7 +166,7 @@ def supervise(store, notify, poll):
             if reason != last or time.monotonic()-last_at >= 300:
                 store.audit('protection_recovering', dict(reason=reason, pending=bool(store.pending())))
                 try:
-                    notify('【永豐2｜H3跟單異常】'+reason+
+                    notify('【永豐2｜H3／H2跟單異常】'+reason+
                            f'；{delay}秒後重新核對，未確認委託不重送。')
                 except Exception:
                     print('永豐2異常通知失敗，保留原始帳本', flush=True)
@@ -185,10 +180,13 @@ def main(argv=None):
     parser.add_argument('--check-config', action='store_true')
     args = parser.parse_args(argv)
     load_env()
-    unit = api_key2_unit()
+    units = api_key2_units()
     check_config()
     if args.check_config:
-        print(f'永豐2 H3 固定 {unit} 口，跟單設定通過；simulation={account.BROKER_SIMULATION}；通知使用 DISCORD_H3_TP_WEBHOOK_URL；未登入、未送單。')
+        print(f'永豐2 H3 固定 {units.h3} 口｜H2 固定 {units.h2} 口，跟單設定通過；simulation={account.BROKER_SIMULATION}；通知使用 DISCORD_H3_TP_WEBHOOK_URL；未登入、未送單。')
+        return
+    if not units.h2 and not units.h3:
+        print('永豐2 H3／H2 皆為 0，不登入、不送單。')
         return
     if os.getenv('H3_PROTECTION_ENABLE_ORDERS', '').lower() != 'true':
         raise ValueError('尚未啟用永豐2委託：H3_PROTECTION_ENABLE_ORDERS 必須明確設為 true')
@@ -199,7 +197,7 @@ def main(argv=None):
     with FileLock(str(LOCK), timeout=0):
         check_legacy()
         store = Store(STATE_PATH)
-        console = ConsoleStatus('永豐2 H3跟單', account.BROKER_SIMULATION)
+        console = ConsoleStatus('永豐2 H3／H2跟單', account.BROKER_SIMULATION)
         console.write('服務啟動，準備連線及核對；進入監控後每60秒輸出心跳。')
         notify = console.notifications(Notifications(lambda: os.getenv(WEBHOOK_ENV, ''), RECORDS/'notifications.jsonl'))
         try:

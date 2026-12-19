@@ -34,17 +34,18 @@ def confirmed_fill(path, source, key, direction, signal_at, contract, max_age):
                     or resolved.get('actual_position') != resolved.get('target_position')
                     or (side is not None and resolved.get('side') != side)):
                 return None
-            rows = db.execute('SELECT at,detail FROM audit WHERE event=? AND at>=? ORDER BY id DESC',
-                              (event, earliest))
-            for logged_at, detail in rows:
+            rows = db.execute('SELECT at,detail,event FROM audit WHERE event IN (?, ?) AND at>=? ORDER BY id DESC',
+                              (event, 'api_key_net_confirmed', earliest))
+            for logged_at, detail, kind in rows:
+                net = kind == 'api_key_net_confirmed'
                 record = json.loads(detail)
-                order = record if api_key else record['payload']
+                order = record if net else record['payload']
                 if (order.get('trigger') != key or order.get('quantity') != quantity
                         or order.get('side') != resolved['side']
                         or order.get('previous') != resolved.get('previous_position')
                         or order.get('target') != resolved.get('target_position')):
                     continue
-                price = number(record.get('broker_fill_price' if api_key else 'confirmed_price'), positive=True)
+                price = number(record.get('broker_fill_price' if net else 'confirmed_price'), positive=True)
                 confirmed = datetime.fromisoformat(logged_at)
                 if confirmed.tzinfo is None:
                     return None

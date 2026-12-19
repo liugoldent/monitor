@@ -1,41 +1,17 @@
-# 永豐 2 H3 固定口數跟單
+# 永豐 2 H3／H2 固定口數跟單
 
-2026-10-29 移除浮盈 500 點啟動／回吐最高浮盈 30% 自動平倉，以及停利後同輪禁止重進限制。尚未加入日 K 均線平倉條件。
-
-使用 `API_KEY2`／`SECRET_KEY2`，2026-10-29 使用者已將 `protection_account.BROKER_SIMULATION` 設為 `False`，改用真實下單；環境變數不覆寫此模式。帳戶與 API_KEY 正式策略隔離。
+使用 `API_KEY2`／`SECRET_KEY2`，與 API_KEY 共用訊號來源及淨部位下單流程。帳戶、委託、通知與交易紀錄分開。現行 `protection_account.BROKER_SIMULATION=False` 為實盤。
 
 ## 交易規則
 
-1. 啟動後等待康和本機優先／可信 TG 備援的新 H3 訊號，啟動時讀取 `backend-futures-py/.env` 的 `API_KEY2_H3_UNIT`（正整數，預設 1 口）。
-2. H3 多空訊號的進場口數採用該設定。券商成交損益另行入帳供核對。
-3. 每筆新 H3 訊號先取消 API_KEY2 同帳戶、帳本目前微台月份尚未結束的掛單（含手動掛單），核對取消或成交已結束後，重新查券商實際庫存。多空訊號（含同方向）全平並確認空手，更新券商損益帳本，按訊號方向進場設定口數。明確空手訊號也先取消掛單，再只全平。
-   取消失敗、逾時、委託不明或取消期間新增掛單時，本筆停止；有未確認策略委託時保留 guard。啟動只查倉，不取消掛單；收到有效新訊號才取消。其他帳戶、商品及月份不自動取消；取消請求與核對結果寫入 SQLite audit。
-   進場成交通知顯示實際進場口數。
-4. 支援手動部分停利、全平或增減倉後，於新訊號同步實際剩餘口數。外部改倉導致口數不同時，該輪完整損益不明，不推估、不計輸贏；保留既有連輸及累計淨損益，清除該輪換月成本，並寫入稽核紀錄。價格、浮盈、回吐都不觸發委託。
-5. 舊版本停利鎖不再阻擋新的有效 H3 訊號，但重啟不補歷史訊號，也不自動重新進場。
-6. 結算日保留 13:25 自動換月：核對舊月全平後，次月進相同方向、原持倉口數。換月不單獨增加連輸筆數，也不在換月中調整口數。
-
-### 損益與啟用基準
-
-`h3_profit_sizing` 與原持倉帳本放在同一 SQLite 資料庫，保存券商已平倉損益前高、累計淨損益、連輸次數、原有加口級距欄位、完整交易筆數及本輪換月成本。平倉的持倉及損益在同一交易中提交。舊帳本欄位僅用於成交核對和歷史相容。券商損益用完整成交明細的數量加權均價計算，每口每次來回扣除估算成本 4.8 點。淨損益乘以實際平倉口數，單位為點×口。
-
-首次建立損益帳本從損益基準 0、連輸 0 開始。若已有本策略可核對進場價的持倉，其下一次 H3 完整平倉為第一筆，沿用既有換月價差。缺少原持倉成交價時仍可全平，該輪排除於輸贏統計。已有未確認委託，或已初始化的帳本內容遺失或損壞時，保留狀態等待核對。
-
-換月舊月價差累積至同一 H3 輪次，另累積每次換月 4.8 點／口的估算成本，直到最終 H3 出場才合併結算一筆輸贏。換月維持原實際口數。
-
-H3 接收時間須在 30 秒內，同一標準訊號ID不重複執行；不同ID的同方向訊號也先平後開，不另以10秒同方向規則跳過。啟動從 Relay 檔尾開始，只查倉等待新訊號，不立即平倉。此服務不再依賴 MXF 一分鐘價格檔作為出場輸入。
-
-## 委託與帳本
-
-使用帳本保存的實際 TMF 月份、市價 MKT／IOC／Auto。成交及庫存均須核對；部分成交、結果不明、庫存不符或未確認委託時保留 guard，等待核對、不重送。反向未確認平倉前不送進場單。
-
-實盤使用 `runtime/live/api_key2.live.sqlite` 與 `records/live/`；模擬使用 `runtime/simulation/api_key2.simulation.sqlite` 與 `records/simulation/`。兩種模式不複製或共用帳本、guard 及交易紀錄。舊保護欄位保留以相容既有帳本與換月復原，不再用於價格出場。既有未確認委託仍須核對，更新不會刪除 guard 或重解讀舊委託。
-
-與舊永豐 2 EF 共用 `ef-morning-weekend-hedge-strategy/runtime/monitor.lock`，啟動仍檢查舊 EF 帳本。一般口數不符等到新H3訊號才同步；未完成委託、查倉失敗、其他月份或同時多空庫存仍等待核對，不以淨額假設全平。
+- 啟動時從 `backend-futures-py/.env` 讀取 `API_KEY2_H3_UNIT`（預設 1）與 `API_KEY2_H2_UNIT`（預設 0）。程序環境變數優先。兩者皆須為非負整數，變更後需重啟。
+- 設為 0 的策略不讀取訊號、不撤單、不下單。兩者皆為 0 時不登入券商。停用前已有的部位不在啟動時平倉，下一筆啟用策略的有效訊號會將停用策略的目標歸零。
+- 監看啟用策略的 `h3_signal_events.jsonl` 與 `h2_signal_events.jsonl`，從檔尾開始，依抵達時間處理。沿用 API_KEY 的時效、去重和重連核對規則。
+- 新有效訊號先撤銷當月微台掛單（含手動掛單），確認後查倉。委託差額為 H3 目標加 H2 目標減去券商實際庫存。差額為零不送單。反手可能超過單一策略設定口數。
+- 首次切換時將舊帳本的已確認部位歸到 H3，H2 從 0 開始。保留舊損益紀錄，後續改記合併淨部位成交。未確認舊委託須先核對。結算日沿用 API_KEY 自動換月。
+- 實盤使用 `runtime/live/api_key2.live.sqlite` 與 `records/live/`。模擬使用 `runtime/simulation/api_key2.simulation.sqlite` 與 `records/simulation/`。保留舊 EF 執行鎖與帳本檢查。
 
 ## 設定與啟動
-
-訊號改讀 `../telegram-relay-records/h3_signal_events.jsonl`，由獨立 `h3-signal-router` 做本機優先與去重；預設每0.25秒檢查。詳見 [雙來源說明](../../docs/h3-dual-source-signals.md)。
 
 沿用上層 `.env` 的 `API_KEY2`、`SECRET_KEY2`、`PERSON_ID2`、`CA_PATH2`、必填 `H3_PROTECTION_ACCOUNT_ID`，以及專用通知 `DISCORD_H3_TP_WEBHOOK_URL`。保留既有服務與設定名稱以免影響部署。
 
@@ -58,12 +34,12 @@ docker compose --profile h3-protection up -d --no-build --no-deps --force-recrea
 docker compose logs --tail 50 -f h3-profit-protection-strategy
 ```
 
-須有既存映像及運行中的 `h3-signal-router`；TG relay 保留為備援來源。一般 Compose 仍為選用 profile；Windows 一鍵啟動自 2026-10-29 起會自動選用此 profile，與 API_KEY 策略一起啟動。雙擊 `stop-windows-services.cmd` 可一併停止。啟動通知顯示「H3跟單啟動」及實際 `simulation` 模式；目前為 `simulation=False`（真實下單）。
+須有既存映像及運行中的 `h3-signal-router` 與 `h2-signal-router`；TG relay 保留為備援來源。一般 Compose 仍為選用 profile；Windows 一鍵啟動自 2026-10-29 起會自動選用此 profile，與 API_KEY 策略一起啟動。雙擊 `stop-windows-services.cmd` 可一併停止。啟動通知顯示「H3／H2 跟單啟動」及實際 `simulation` 模式；目前為 `simulation=False`（真實下單）。
 
 ## 離線驗證
 
 ```powershell
-python -m unittest discover -s backend-futures-py/h3-follow-add-strategy/tests -p test_signal_flatten.py -v
+python -m unittest discover -s backend-futures-py/h3-follow-add-strategy/tests -p test_api_key_portfolio.py -v
 ```
 
-測試使用替身券商，驗證舊帳本可接續，以及多空訊號全平實際庫存後固定進場 1 口。
+測試使用替身券商，驗證舊帳本可接續，以及淨額下單、反手與零口停用。

@@ -14,17 +14,18 @@ Relay、MXF、Webhook、Cloudflare 與本策略共 5 個服務；EF、群益、�
 
 ## API_KEY 同帳號 H3／H2
 
-三個帳號共用 `backend-futures-py/.env`，各服務啟動時只讀取自己的口數。已設定的程序環境變數優先。未設定時預設 1 口，空值或非正整數會阻止該服務啟動。修改後需重新啟動對應服務才會生效。
+三個帳號共用 `backend-futures-py/.env`，各服務啟動時只讀取自己的口數。已設定的程序環境變數優先。API_KEY 與 API_KEY2 接受非負整數，設為 0 的策略不讀訊號、不撤單、不下單。兩者皆為 0 時不登入券商。停用策略的舊部位在下一筆啟用策略的有效訊號到達時才從目標移除。API_KEY3 仍限正整數。未設定時，除 API_KEY2 的 H2 預設 0 口外，其餘預設 1 口。修改後需重新啟動對應服務才會生效。
 
 ```dotenv
 API_KEY_H2_UNIT=1
 API_KEY_H3_UNIT=1
+API_KEY2_H2_UNIT=1
 API_KEY2_H3_UNIT=1
 API_KEY3_H2_UNIT=1
 API_KEY3_H3_UNIT=1
 ```
 
-以上為每個策略的目標口數。淨額下單時，翻倉委託可能大於單一策略的口數。API_KEY2 只跟 H3，沿用先全平再進場的流程。API_KEY3 的歷史條件仍以單口計算，詳見 [API_KEY3.md](API_KEY3.md)。
+以上為每個策略的目標口數。淨額下單時，翻倉委託可能大於單一策略的口數。API_KEY2 共用相同的訊號與差額下單流程，使用獨立帳本。API_KEY3 的歷史條件仍以單口計算，詳見 [API_KEY3.md](API_KEY3.md)。
 
 API_KEY 的 H2 與 H3 各用自己的固定口數。H3 收到空手訊號時，H3 目標歸零。
 

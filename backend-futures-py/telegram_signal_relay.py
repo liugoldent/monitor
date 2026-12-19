@@ -657,7 +657,7 @@ def build_h3_strategy_notice(direction: int, *, new_transition: bool = True) -> 
     return (
         '【H3｜訊號接收】\n'
         f'狀態：{status}\n'
-        'API_KEY 的 H3 目標為 1 口，與 H2 合併後按淨部位送差額。API_KEY2 跟隨 H3，進場固定 1 口。\n'
+        'API_KEY 與 API_KEY2 各依設定合併 H3、H2 目標，按淨部位送差額。\n'
         '實際執行以各帳戶的成交及庫存核對通知為準。'
     )
 

@@ -136,7 +136,7 @@ class PyramidBroker(ShioajiRecoveryBroker):
         def before_order():
             self.check_rollover()
             if self.position() != previous:
-                raise TradingError('送單前 API_KEY 庫存改變，停止核對')
+                raise TradingError(f'送單前 {self.account_label} 庫存改變，停止核對')
             if self.preflight is not None:
                 self.preflight()
 

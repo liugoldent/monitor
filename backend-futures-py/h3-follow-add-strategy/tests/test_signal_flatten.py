@@ -21,7 +21,7 @@ from shane_runtime import ShaneEngine
 from protection_runtime import ProtectionEngine
 from protection_rollover import ProtectionRollover
 from protection_account import ProtectionBroker
-from order_units import api_key2_unit
+from order_units import api_key2_units
 from recovery_sizing import RecoverySizing
 
 
@@ -213,12 +213,12 @@ class SignalFlattenTests(unittest.TestCase):
 
     @patch.dict('os.environ', API_KEY2_H3_UNIT='3')
     def test_protection_flattens_actual_before_configured_entry(self):
-        api_key2_unit.cache_clear()
-        self.addCleanup(api_key2_unit.cache_clear)
+        api_key2_units.cache_clear()
+        self.addCleanup(api_key2_units.cache_clear)
         store = Store(':memory:')
         self.addCleanup(store.db.close)
         broker = Broker()
-        broker.unit = api_key2_unit()
+        broker.unit = api_key2_units().h3
         broker.actual = 2
         engine = ProtectionEngine(store, broker, 'TMFK6')
         engine.on_signal(self.event(1, -1))
@@ -228,7 +228,7 @@ class SignalFlattenTests(unittest.TestCase):
         store = Store(':memory:')
         self.addCleanup(store.db.close)
         broker = Broker()
-        broker.unit = api_key2_unit()
+        broker.unit = api_key2_units().h3
         engine = ProtectionEngine(store, broker, 'TMFK6')
         old_sizing = RecoverySizing()
         for _ in range(6):

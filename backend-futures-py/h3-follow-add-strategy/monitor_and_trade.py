@@ -78,6 +78,10 @@ def check_legacy():
             db.close()
 
 
+def signal_sources():
+    return api_key_units().signal_sources(SOURCE, H2_SOURCE)
+
+
 def check_config():
     if len(auto_trade.required('API_KEY')) < 10:
         raise TradingError('API_KEY 格式無效（少於10字元）')
@@ -86,7 +90,7 @@ def check_config():
     if not ca.is_file():
         raise TradingError('找不到 API_KEY 憑證')
     auto_trade.required('PERSON_ID')
-    for path in (SOURCE, H2_SOURCE):
+    for path, _ in signal_sources():
         if not path.is_file():
             raise TradingError('找不到策略訊號／游擊／行情輸入檔：' + path.name)
     check_legacy()
@@ -99,7 +103,7 @@ def startup_notice(positions, unit):
             f'策略目標淨部位 {position_text(positions.net)}')
 
 
-def watch(engine, journals, poll=2):
+def watch(engine, journals, poll=2, *, notice=None, console_label='永豐1 H3／H2'):
     while True:
         wait_for_checks()
         if engine.broker.rollover is None or engine.broker.rollover.synchronize():
@@ -110,12 +114,12 @@ def watch(engine, journals, poll=2):
     inventory = InventoryReporter(engine)
     if inventory.startup(now_local())['status'] != 'success':
         raise TradingError('啟動查倉失敗，重新連線核對')
-    engine.notify(startup_notice(engine.strategy_positions(), engine.broker.unit))
-    watch_loop(engine, journals, poll, inventory)
+    engine.notify(notice(engine) if notice else startup_notice(engine.strategy_positions(), engine.broker.unit))
+    watch_loop(engine, journals, poll, inventory, console_label)
 
 
-def watch_loop(engine, journals, poll, inventory):
-    console = ConsoleStatus('永豐1 H3／H2')
+def watch_loop(engine, journals, poll, inventory, console_label='永豐1 H3／H2'):
+    console = ConsoleStatus(console_label, getattr(type(engine), 'simulation', False))
     while True:
         wait_for_checks()
         engine.broker.check()
@@ -123,7 +127,7 @@ def watch_loop(engine, journals, poll, inventory):
             time.sleep(poll)
             continue
         console.heartbeat(engine)
-        notify_resumed(engine.notify, 'API_KEY｜H2／H3')
+        notify_resumed(engine.notify, getattr(engine, 'account_label', 'API_KEY') + '｜H2／H3')
         while True:
             available = [(journal, item) for journal in journals if (item := journal.peek())]
             if not available:
@@ -181,7 +185,7 @@ def run_session(store, notify, poll, journals):
 
 
 def supervise(store, notify, poll):
-    journals = (SignalJournal(SOURCE, 'h'), SignalJournal(H2_SOURCE, 'h2'))
+    journals = tuple(SignalJournal(path, route) for path, route in signal_sources())
     last_failure = None
     last_notice_at = None
     retry = max(1, min(60, float(os.getenv('H3_RECOVERY_RETRY_SECONDS', '5'))))
@@ -214,11 +218,14 @@ def main(argv=None):
     parser.add_argument('--check-config', action='store_true', help='只檢查本機設定，不登入、不下單')
     args = parser.parse_args(argv)
     load_env()
-    api_key_units()
+    units = api_key_units()
     check_config()
     if args.check_config:
-        print(f'API_KEY｜H3 固定 {api_key_units().h3} 口｜H2 固定 {api_key_units().h2} 口')
+        print(f'API_KEY｜H3 固定 {units.h3} 口｜H2 固定 {units.h2} 口')
         print('API_KEY H3／H2 本機設定通過；本次未登入、未送單。', flush=True)
+        return
+    if not units.h2 and not units.h3:
+        print('永豐1 H3／H2 皆為 0，不登入、不送單。')
         return
     from filelock import FileLock
     LOCK.parent.mkdir(parents=True, exist_ok=True)

@@ -79,6 +79,6 @@ initialize-telegram-relay-session.cmd
 
 輸入電話時可使用 `09xxxxxxxx` 或 `+8869xxxxxxxx`。
 
-## 永豐 2 H3 跟單
+## 永豐 2 H3／H2 跟單
 
-2026-11-04 起，`run-windows-services.cmd` 啟動 API_KEY 與 Shane 的 H3 策略。API_KEY 基準進場 2 口，連輸六筆後下一筆進場 3 口。API_KEY2 保留給後續策略。
+`run-windows-services.cmd` 啟動永豐 2 跟單服務及 H3、H2 訊號來源。`API_KEY2_H3_UNIT` 與 `API_KEY2_H2_UNIT` 分別設定目標口數，0 表示停用該策略。詳見[永豐 2 跟單說明](../../backend-futures-py/h3-profit-protection-strategy/README.md)。

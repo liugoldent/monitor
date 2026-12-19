@@ -48,8 +48,13 @@ class PortfolioEngine(MddEngine):
         if actual != self.strategy_positions().net:
             raise LedgerError('次月實際庫存與 H3／H2 合計不符，不自動接管')
 
+    units = staticmethod(api_key_units)
+
     def on_signal(self, event, *, now=None):
         source = 'h2' if isinstance(event, dict) and event.get('route') == 'h2' else 'h3'
+        units = self.units()
+        if getattr(units, source) == 0:
+            return False
         parser = parse_h2_signal if source == 'h2' else signal
         standard_parser = parser
         max_message_age = 30
@@ -63,7 +68,7 @@ class PortfolioEngine(MddEngine):
                 return False
             _, direction, _ = candidate
             positions = self.strategy_positions()
-            target = positions.h3 + direction * api_key_units().h2
+            target = (positions.h3 if units.h3 else 0) + direction * units.h2
             if abs(target) < abs(positions.net) and target * positions.net >= 0:
                 parser = delayed_parser
                 max_message_age = H2_REDUCTION_MAX_MESSAGE_AGE
@@ -94,8 +99,13 @@ class PortfolioEngine(MddEngine):
                     return True
                 quantity, note = plan
             else:
-                quantity = api_key_units().h2 if source == 'h2' else 0
+                quantity = units.h2 if source == 'h2' else 0
             after = replace(before, **{source: direction * quantity})
+            # Retire a disabled leg only on a fresh enabled signal, never at startup.
+            other = 'h3' if source == 'h2' else 'h2'
+            disabled = other if not getattr(units, other) else None
+            if disabled:
+                after = replace(after, **{disabled: 0})
             if source == 'h3' and direction and not self.reconcile_signal_inventory:
                 actual = signal_step(self.broker, 'net_inventory_after_history', read_inventory)
             if (max_message_age == H2_REDUCTION_MAX_MESSAGE_AGE
@@ -105,7 +115,8 @@ class PortfolioEngine(MddEngine):
                 if parser(event, now=now) is None:
                     return False
             fresh()
-            self.adjust_net(source, before, after, key, fresh, note, actual_before=actual)
+            self.adjust_net(source, before, after, key, fresh, note, actual_before=actual,
+                            disabled_leg=disabled)
         except RolloverPause:
             if (not signal_retry_used(self.broker)
                     and not self.store.pending() and not self.broker.guard.get('pending')):
@@ -114,13 +125,16 @@ class PortfolioEngine(MddEngine):
             raise
         return True
 
-    def adjust_net(self, source, before, after, key, fresh, note='', *, actual_before=None, api_key3_signal=None):
+    def adjust_net(self, source, before, after, key, fresh, note='', *, actual_before=None,
+                   api_key3_signal=None, disabled_leg=None):
         target = after.net
         previous = before.net if actual_before is None else actual_before
         payload = dict(trigger=key, phase='net', strategy=source, previous=previous, target=target,
                        positions_before=asdict(before), positions_after=asdict(after))
         if self.reconcile_signal_inventory and previous != before.net:
             payload['strategy_previous'] = before.net
+        if disabled_leg:
+            payload['disabled_leg'] = disabled_leg
         if api_key3_signal is not None:
             payload['api_key3_signal'] = api_key3_signal
 

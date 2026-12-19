@@ -82,8 +82,12 @@ def net_transition(store, payload):
         api_key3 = payload.get('api_key3_signal') is not None
         if api_key3:
             verify_api_key3_signal(store, payload)
-        h2_unchanged = after.h2 == before.h2 or (api_key3 and after.h2 == 0)
-        h3_unchanged = after.h3 == before.h3 or (api_key3 and after.h3 == 0)
+        disabled = payload.get('disabled_leg')
+        if disabled is not None and (api_key3 or disabled not in ('h2', 'h3')
+                                     or disabled == source or getattr(after, disabled) != 0):
+            raise ValueError()
+        h2_unchanged = after.h2 == before.h2 or disabled == 'h2' or (api_key3 and after.h2 == 0)
+        h3_unchanged = after.h3 == before.h3 or disabled == 'h3' or (api_key3 and after.h3 == 0)
         if (source not in {'h3', 'h2'} or not isinstance(trigger, str)
                 or trigger.startswith(('h2-tg:', 'h2-dual:')) != (source == 'h2')
                 or (source == 'h3' and not h2_unchanged)
