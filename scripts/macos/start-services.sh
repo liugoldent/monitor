@@ -62,6 +62,7 @@ on run argv
   end if
 
   createServiceTab(mainWindow, backendDir, "python webhook_server.py")
+  createServiceTab(mainWindow, backendDir, "python market_archive.py")
 end run
 APPLESCRIPT
 

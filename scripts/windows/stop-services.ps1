@@ -17,6 +17,7 @@ $services = @(
     'telegram-signal-relay',
     'monitor-mxf',
     'webhook-server',
+    'market-archive',
     'h3-flatten-reentry-strategy',
     'h3-profit-protection-strategy',
     'h3-shane-use',

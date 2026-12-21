@@ -45,9 +45,11 @@ done
 kill -0 "$web" && health || fail 'Webhook 啟動失敗'
 "$py" -u monitor_mxf.py &
 pids+=("$!")
+"$py" -u market_archive.py &
+pids+=("$!")
 TUNNEL_TOKEN="$token" cloudflared tunnel run &
 pids+=("$!")
-echo '已啟動三個程序，請確認 Tunnel 連線紀錄。按 Ctrl+C 全部停止。'
+echo '已啟動四個程序，請確認 Tunnel 連線紀錄。按 Ctrl+C 全部停止。'
 while sleep 2; do
   for pid in "${pids[@]}"; do
     kill -0 "$pid" 2>/dev/null || fail "程序 $pid 已結束，一併停止其他服務。"

@@ -13,6 +13,7 @@ $services = @(
     'telegram-signal-relay',
     'monitor-mxf',
     'webhook-server',
+    'market-archive',
     'cloudflared',
     'h3-flatten-reentry-strategy',
     'h3-profit-protection-strategy',
@@ -209,7 +210,7 @@ try {
 $logWindows = @(
     @{ Title = 'H3 Concord + Telegram Signals'; Service = 'h3-signal-router' },
     @{ Title = 'Telegram H-EF Relay'; Service = 'telegram-signal-relay' },
-    @{ Title = 'MXF Market Monitor'; Service = 'monitor-mxf' },
+    @{ Title = 'MXF Market Monitor'; Service = 'monitor-mxf,market-archive' },
     @{ Title = 'Webhook Server'; Service = 'webhook-server' },
     @{ Title = 'Cloudflare Tunnel'; Service = 'cloudflared' },
     @{ Title = 'H3 Follow Add LIVE - API KEY'; Service = 'h3-flatten-reentry-strategy' },
