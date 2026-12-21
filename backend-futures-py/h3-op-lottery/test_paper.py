@@ -77,7 +77,58 @@ class PaperTests(unittest.TestCase):
                 self.assertEqual(select(strike,{'X':book},side,40000,TS),'X')
                 pos = p.simulate_buy('X',book,side)
                 self.assertEqual(pos['entry_spread'],str(ask-bid))
-                self.assertEqual(p.simulate_sell(pos,D('1'))['status'],'closed')
+                closed = p.simulate_sell(pos, D('1'), code='X', side=side)
+                self.assertEqual((closed['status'], closed['long_qty']), ('closed', 0))
+                with self.assertRaises(p.PositionError):
+                    p.simulate_sell(pos, D('1'), code='X', side=side)
+
+    def test_sell_requires_one_matching_long_call_or_put(self):
+        for side in (1, -1):
+            pos = p.simulate_buy('X', (TS, D(18), D(19), 1), side)
+            for bad in [None, {}, dict(pos, code='Y'), dict(pos, side=-side),
+                        dict(pos, status='closed'), dict(pos, status='interrupted'),
+                        dict(pos, sell='1'), dict(pos, qty=0), dict(pos, qty=2),
+                        *(dict(pos, long_qty=n) for n in (0, -1, 2, True, '1', None))]:
+                with self.subTest(side=side, position=bad), self.assertRaises(p.PositionError):
+                    p.simulate_sell(bad, D(10), code='X', side=side)
+            self.assertEqual(pos['long_qty'], 1)
+
+    def test_ledger_rechecked_after_exit_trigger(self):
+        path = self.dir/f'{DAY}.json'
+        for fault in ('missing', 'corrupt', 'closed', 'wrong_contract', 'wrong_entry', 'zero'):
+            with self.subTest(fault=fault):
+                pos = p.simulate_buy('P', (TS, D(18), D(19), 1), -1)
+                pos.update(entered=T.isoformat(), strike='39000')
+                p.record(DAY, pos)
+                p.verify_position(DAY, pos, 'P', -1)
+                if fault == 'missing':
+                    path.unlink()
+                elif fault == 'corrupt':
+                    path.write_text('{', encoding='utf8')
+                else:
+                    changes = {'closed': dict(status='closed'), 'wrong_contract': dict(code='C'),
+                               'wrong_entry': dict(entered='other'), 'zero': dict(long_qty=0)}
+                    p.record(DAY, dict(pos, **changes[fault]))
+                with self.assertRaises(p.PositionError):
+                    p.verify_position(DAY, pos, 'P', -1)
+
+    def test_closed_ledger_cannot_be_reopened_by_exit_trigger(self):
+        path = self.dir/f'{DAY}.json'
+        def reverse():
+            p.save(path, {'status':'closed', 'long_qty':0})
+            return 1
+        feed = Mock()
+        feed.connect.return_value = {'P':D(39000)}
+        feed.snapshot_local.return_value = ((TS,D(40000)), {'P':(TS,D(18),D(19),1)})
+        signals = iter([lambda: -1, lambda: -1, reverse])
+        with patch.object(p, 'Feed', return_value=feed), patch.object(p, 'now', return_value=T), \
+             patch.object(p, 'read_signal', side_effect=lambda: next(signals)()), \
+             patch.object(p, 'simulate_sell') as sell, patch.object(p, 'notify') as notice:
+            p.step(T-timedelta(seconds=5))
+            sell.assert_not_called()
+            self.assertIn('平倉保護', notice.call_args.args[1])
+        self.assertEqual(json.loads(path.read_text()), {'status':'closed', 'long_qty':0})
+        feed.close.assert_called_once()
 
     def test_wide_spread_skips_or_falls_back(self):
         for bid in ('4.5','17.9'):

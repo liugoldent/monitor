@@ -10,7 +10,7 @@ from urllib.parse import urlparse
 from txo_calendar import EXPIRIES
 
 from strategy import (TZ, ENTRY, NOON, CAP, candidates, local, seconds, select, signal,
-                      simulate_buy, simulate_sell, MAX_ENTRY_SPREAD)
+                      simulate_buy, simulate_sell, require_long, PositionError, MAX_ENTRY_SPREAD)
 
 STATE = Path('/state')
 SIGNALS = Path('/signals')
@@ -39,15 +39,31 @@ def save(path, obj):
     tmp.replace(path)
 
 
+def verify_position(day, pos, code, side):
+    require_long(pos, code, side)
+    try:
+        saved = json.loads((STATE/f'{day}.json').read_text('utf8'))
+    except (OSError, ValueError) as exc:
+        raise PositionError('無法讀取當日模擬持倉') from exc
+    require_long(saved, code, side)
+    for key in ('entered', 'strike', 'buy', 'cost', 'quote_time'):
+        if pos.get(key) is None or saved.get(key) != pos[key]:
+            raise PositionError('當日模擬持倉與進場紀錄不符')
+
+
 def record(day, state, text=None):
     state = dict(state, updated=now().isoformat())
     save(STATE/f'{day}.json', state)
     with (STATE/'events.jsonl').open('a', encoding='utf8') as f:
         f.write(json.dumps(state, ensure_ascii=False)+'\n')
     if text:
-        message = f'【H3 結算日・純模擬】{day} {now():%H:%M:%S} {text}'
-        print(message)
-        save(STATE/f'notify-{time.time_ns()}.json', {'content': message, 'allowed_mentions': {'parse': []}})
+        notify(day, text)
+
+
+def notify(day, text):
+    message = f'【H3 結算日・純模擬】{day} {now():%H:%M:%S} {text}'
+    print(message)
+    save(STATE/f'notify-{time.time_ns()}.json', {'content': message, 'allowed_mentions': {'parse': []}})
 
 
 def notify_worker(url):
@@ -191,6 +207,7 @@ def run_day(day, side, feed):
     while True:
         stamp = now()
         if stamp.date()!=day or seconds(stamp)>=48600:
+            verify_position(day, pos, code, side)
             record(day, dict(pos,status='unpriced'), f'{code} 無有效出場報價，待核對結算，未計損益。')
             return
         if not reason:
@@ -202,18 +219,22 @@ def run_day(day, side, feed):
                         reason = 'H3 反向或轉平'
                 except (OSError, ValueError, KeyError, TypeError):
                     if not pos.get('stale'):
+                        verify_position(day, pos, code, side)
                         pos['stale'] = True
                         record(day, pos, 'H3 資料暫時異常，仍監看部位。')
             if reason:
+                verify_position(day, pos, code, side)
                 pos.update(reason=reason, triggered=stamp.isoformat())
                 record(day,pos)
         if reason:
             book = feed.snapshot_local()[1].get(code)
             if book and 0 <= time.time()-book[0] <= 3 and book[1]>0:
-                closed = simulate_sell(pos, book[1])
+                verify_position(day, pos, code, side)
+                closed = simulate_sell(pos, book[1], code=code, side=side)
                 record(day,closed,f'{reason} 模擬賣出平倉 {code}，委買 {book[1]} 點，毛損益 {closed["pnl"]} 元。當日結束。')
                 return
             if not pos.get('pending'):
+                verify_position(day, pos, code, side)
                 pos['pending'] = True
                 record(day,pos,f'{reason}，{code} 暫無有效委買，等待新報價。')
         time.sleep(.25)
@@ -235,6 +256,14 @@ def step(stamp):
     feed = Feed()
     try:
         run_day(day,side,feed)
+    except PositionError as exc:
+        # Never replace a closed or conflicting ledger with stale in-memory state.
+        try:
+            with path.open('x', encoding='utf8') as f:
+                json.dump({'status': 'blocked'}, f)
+        except FileExistsError:
+            pass
+        notify(day, f'平倉保護：{exc}，未模擬賣出，請核對持倉。')
     except Exception as exc:
         prior = json.loads(path.read_text())
         cause = '共用連線已滿' if str(exc)=='shared connections full' else type(exc).__name__

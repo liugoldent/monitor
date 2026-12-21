@@ -81,14 +81,32 @@ def select(strikes, quotes, side, spot, now):
 
 def simulate_buy(code, book, side):
     ts, bid, ask, size = book
-    if not entry_allowed(bid, ask, size):
-        raise ValueError('invalid book')
-    return dict(code=code, side=side, qty=1, buy=str(ask), cost=str(ask*50),
+    if not code or type(side) is not int or side not in (-1, 1) or not entry_allowed(bid, ask, size):
+        raise ValueError('invalid book or contract')
+    return dict(code=code, side=side, qty=1, long_qty=1, buy=str(ask), cost=str(ask*50),
                 entry_bid=str(bid), entry_spread=str(ask-bid), quote_time=ts, status='open')
 
 
-def simulate_sell(position, bid):
-    if position['status'] != 'open' or bid <= 0:
+class PositionError(ValueError):
+    """The paper ledger cannot confirm one matching long contract."""
+
+
+def require_long(position, code, side):
+    # side identifies Call/Put. Both must have one *long* contract available.
+    if (not isinstance(position, dict) or position.get('status') != 'open'
+            or not code or position.get('code') != code
+            or type(side) is not int or side not in (-1, 1)
+            or type(position.get('side')) is not int or position['side'] != side
+            or any(type(position.get(k)) is not int or position[k] != 1
+                   for k in ('qty', 'long_qty'))
+            or 'sell' in position):
+        raise PositionError('無可平倉的同合約買方部位')
+
+
+def simulate_sell(position, bid, *, code, side):
+    require_long(position, code, side)
+    if bid <= 0:
         raise ValueError('no fill')
-    return dict(position, status='closed', sell=str(bid),
-                pnl=str((bid-D(position['buy']))*50))
+    pnl = (bid-D(position['buy']))*50
+    position.update(status='closed', long_qty=0, sell=str(bid), pnl=str(pnl))
+    return position
