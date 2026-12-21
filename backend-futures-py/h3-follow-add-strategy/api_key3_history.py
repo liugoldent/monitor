@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import csv
+import hashlib
+import io
 from contextlib import contextmanager
 from dataclasses import dataclass, replace
 from datetime import datetime, timedelta, timezone
@@ -153,22 +155,66 @@ class MarketPrices:
         self.closed_bars = {}
         self.offset, self.identity = 0, None
         self.header = None
+        self._seen = hashlib.sha256()
+        self._length = self._archived = 0
+
+    def _resume(self, handle):
+        # A regular append still costs one seek. On rotation authenticate the
+        # entire already-consumed logical prefix before accepting a new offset.
+        from market_archive import archived_parts
+
+        header = handle.readline()
+        handle.seek(0)
+        if self.header is None:
+            self.header = next(csv.reader([header.decode('utf-8-sig')]))
+            self._seen.update(header)
+            self._length = len(header)
+
+        if self._length < len(header):
+            raise LedgerError('行情表頭不符，請核對歷史來源')
+        remaining = self._length - len(header)
+        expected = self._seen.digest()
+        check = hashlib.sha256(header)
+        archived = 0
+        for part in archived_parts(self.path, handle):
+            archived += len(part)
+            used = min(len(part), remaining)
+            check.update(part[:used])
+            remaining -= used
+            if used < len(part):
+                if check.digest() != expected:
+                    raise LedgerError('行情封存前後資料不一致，請核對歷史來源')
+                yield from io.BytesIO(part[used:])
+        if self.identity is not None and archived <= self._archived:
+            raise LedgerError('行情檔已被替換或截斷，請核對歷史來源')
+        handle.seek(len(header))
+        check.update(handle.read(remaining))
+        if check.digest() != expected:
+            raise LedgerError('行情封存前後資料不一致，請核對歷史來源')
+        self._archived = archived
+        self.offset = handle.tell()
+
+    def _records(self, handle):
+        stat = os.fstat(handle.fileno())
+        identity = stat.st_dev, stat.st_ino
+        if identity != self.identity or stat.st_size < self.offset:
+            try:
+                yield from self._resume(handle)
+            except (ValueError, OSError) as exc:
+                raise LedgerError('行情封存驗證失敗，請核對歷史來源') from exc
+            self.identity = identity
+        handle.seek(self.offset)
+        while raw := handle.readline():
+            if not raw.endswith(b'\n'):
+                break
+            self.offset = handle.tell()
+            yield raw
 
     def refresh(self):
         with self.path.open('rb') as handle:
-            stat = os.fstat(handle.fileno())
-            identity = stat.st_dev, stat.st_ino
-            if self.identity is not None and (identity != self.identity or stat.st_size < self.offset):
-                raise LedgerError('行情檔已被替換或截斷，請核對歷史來源')
-            self.identity = identity
-            handle.seek(self.offset)
-            if self.header is None:
-                self.header = next(csv.reader([handle.readline().decode('utf-8-sig')]))
-                self.offset = handle.tell()
-            while raw := handle.readline():
-                if not raw.endswith(b'\n'):
-                    break
-                self.offset = handle.tell()
+            for raw in self._records(handle):
+                self._seen.update(raw)
+                self._length += len(raw)
                 row = dict(zip(self.header, next(csv.reader([raw.decode('utf-8')]))))
                 if row.get('Symbol') != 'MXF1!' or row.get('Timeframe') != '1':
                     continue

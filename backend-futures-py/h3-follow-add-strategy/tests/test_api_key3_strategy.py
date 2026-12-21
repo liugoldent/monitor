@@ -428,6 +428,31 @@ class ConditionalTests(unittest.TestCase):
         self.assertEqual(self.broker.cancel_checks, 0)
         self.assertIsNone(self.store.pending())
 
+    def test_market_archive_rotation_preserves_offset_and_replacement_guard(self):
+        import market_archive as archive
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / archive.PRICES
+            path.write_bytes(b'Record Time,Symbol,Timeframe,TradingView Time,Close\n'
+                             b'2026-11-30 23:59:02,MXF1!,1,2026-11-30 23:58:00,100\n'
+                             b'2026-12-01 00:00:01,MXF1!,1,2026-11-30 23:59:00,101\n')
+            market = MarketPrices(path)
+            market.refresh()
+            with path.open('ab') as f:
+                f.write(b'2027-01-01 00:00:04,MXF1!,1,2026-12-31 23:59:00,102\n')
+            now = datetime(2027, 1, 2, 5, 15, tzinfo=archive.TZ)
+            self.assertTrue(archive.archive_file(path, now, clock=lambda: now))
+            market.refresh()
+            fresh = MarketPrices(path)
+            fresh.refresh()
+            self.assertEqual(market.bars, fresh.bars)
+            self.assertEqual(market.closed_bars, fresh.closed_bars)
+            self.assertEqual(len(market.bars), 3)
+            self.assertEqual(market.at(datetime(2027, 1, 1, tzinfo=archive.TZ).timestamp()), 102)
+            path.write_bytes(path.read_bytes().splitlines(keepends=True)[0])
+            with self.assertRaises(LedgerError):
+                market.refresh()
+            self.assertEqual(self.broker.orders, [])
+
     def test_signal_price_uses_preceding_bar_even_if_webhook_arrives_late(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / 'quote.csv'
