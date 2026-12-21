@@ -4,3 +4,7 @@ Dockerfile text eol=lf
 *.yaml text eol=lf
 *.ps1 text eol=crlf
 *.cmd text eol=crlf
+# Archive digests cover the original CSV bytes, including line endings.
+backend-futures-py/tv_doc/webhook_data_1min.csv -text
+backend-futures-py/tv_doc/mxf_value.csv -text
+backend-futures-py/tv_doc/archive/**/*.csv -text

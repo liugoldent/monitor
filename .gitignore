@@ -42,6 +42,8 @@ backend-heyu-node/runtime/
 backend-futures-py/tv_doc/goodway_opening_alert_state.json*
 backend-futures-py/tv_doc/strategy_state/l_simulation.json*
 backend-futures-py/tv_doc/l*_trade.csv.tmp
+backend-futures-py/tv_doc/*.csv.lock
+backend-futures-py/tv_doc/**/.market-*
 *.session
 *.session-journal
 private-runtime-files.zip

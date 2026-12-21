@@ -13,6 +13,9 @@ tx-trading-system/
 **/*.session
 **/*.session-journal
 backend-futures-py/tv_doc/backups
+backend-futures-py/tv_doc/archive
+backend-futures-py/tv_doc/*.csv.lock
+backend-futures-py/tv_doc/.market-*
 backend-futures-py/tv_doc/research_outputs
 
 # Runtime-generated trading records are mounted by Compose and must not be
