@@ -7,6 +7,8 @@ from __future__ import annotations
 
 import asyncio
 import csv
+import hashlib
+import io
 import json
 import os
 import re
@@ -387,23 +389,77 @@ def record_ef_signal(
     return True
 
 
+_market_time = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}:[0-9]{2}")
+_ef_lookup_lock = asyncio.Lock()
+
+
+class _LatestMarketRow:
+    """Reuse a verified CSV prefix, including the first row winning a time tie."""
+
+    def __init__(self, time_field, parse_value, default):
+        self.time_field = time_field
+        self.parse_value = parse_value
+        self.default = default
+        self.snapshot = (0, None, None, default)
+
+    def read(self, path: Path, cutoff: datetime):
+        try:
+            file = path.open("rb")
+        except FileNotFoundError:
+            return self.default
+
+        # Verify the previous contents in bounded chunks: a backfill can keep
+        # the same size and timestamps. Retain only a digest between requests.
+        size, digest, latest_at, value = self.snapshot
+        with file:
+            header = file.readline()
+            file.seek(0)
+            checksum = hashlib.sha256()
+            if size and (latest_at is None or latest_at <= cutoff):
+                while file.tell() < size:
+                    block = file.read(min(1024 * 1024, size - file.tell()))
+                    if not block:
+                        break
+                    checksum.update(block)
+            if file.tell() == size and checksum.digest() == digest:
+                suffix = file.read()
+                if not suffix:
+                    return value
+                checksum.update(suffix)
+                source = header + suffix
+            else:
+                file.seek(0)
+                source = file.read()
+                checksum = hashlib.sha256(source)
+                latest_at, value = None, self.default
+            end = file.tell()
+
+        # Only cache complete, unquoted prefixes with no excluded future rows.
+        # An unfinished quoted field can span a physical line boundary.
+        cacheable = source.endswith(b"\n") and b'"' not in source
+        with io.TextIOWrapper(io.BytesIO(source), encoding="utf-8", newline="") as handle:
+            for row in csv.DictReader(handle):
+                try:
+                    raw = row.get(self.time_field, "")
+                    stamp = (datetime.fromisoformat(raw) if _market_time.fullmatch(raw)
+                             else datetime.strptime(raw, "%Y-%m-%d %H:%M:%S")).replace(tzinfo=TZ)
+                    candidate = self.parse_value(row)
+                except (TypeError, ValueError):
+                    continue
+                if stamp > cutoff:
+                    cacheable = False
+                elif latest_at is None or stamp > latest_at:
+                    latest_at, value = stamp, candidate
+        if cacheable:
+            self.snapshot = (end, checksum.digest(), latest_at, value)
+        return value
+
+
+_prices = _LatestMarketRow("Record Time", lambda row: float(row.get("Close", "")), None)
+
+
 def _latest_mxf_close(cutoff: datetime) -> float | None:
-    if not WEBHOOK_DATA_1MIN_PATH.exists():
-        return None
-    latest_at = None
-    latest_close = None
-    with WEBHOOK_DATA_1MIN_PATH.open(newline="", encoding="utf-8") as handle:
-        for row in csv.DictReader(handle):
-            try:
-                recorded_at = datetime.strptime(
-                    row.get("Record Time", ""), "%Y-%m-%d %H:%M:%S"
-                ).replace(tzinfo=TZ)
-                close = float(row.get("Close", ""))
-            except (TypeError, ValueError):
-                continue
-            if recorded_at <= cutoff and (latest_at is None or recorded_at > latest_at):
-                latest_at, latest_close = recorded_at, close
-    return latest_close
+    return _prices.read(WEBHOOK_DATA_1MIN_PATH, cutoff)
 
 
 def _display_number(value: object) -> str:
@@ -416,31 +472,18 @@ def _display_number(value: object) -> str:
     return f"{number:.2f}".rstrip("0").rstrip(".")
 
 
+_chips = _LatestMarketRow(
+    "time",
+    lambda row: tuple(_display_number(row.get(key)) for key in ("tx_bvav", "mtx_bvav", "mtx_tbta")),
+    ("-", "-", "-"),
+)
+
+
 def _latest_mxf_chips(cutoff: datetime) -> tuple[str, str, str]:
-    """Return the latest tank, guerrilla and retail values available at cutoff."""
-    latest_at = None
-    latest_values = ("-", "-", "-")
-    if not MXF_VALUE_CSV_PATH.exists():
-        return latest_values
-    with MXF_VALUE_CSV_PATH.open(newline="", encoding="utf-8") as handle:
-        for row in csv.DictReader(handle):
-            try:
-                recorded_at = datetime.strptime(
-                    row.get("time", ""), "%Y-%m-%d %H:%M:%S"
-                ).replace(tzinfo=TZ)
-            except (TypeError, ValueError):
-                continue
-            if recorded_at <= cutoff and (latest_at is None or recorded_at > latest_at):
-                latest_at = recorded_at
-                latest_values = (
-                    _display_number(row.get("tx_bvav")),
-                    _display_number(row.get("mtx_bvav")),
-                    _display_number(row.get("mtx_tbta")),
-                )
-    return latest_values
+    return _chips.read(MXF_VALUE_CSV_PATH, cutoff)
 
 
-def build_ef_discord_message(text: str, received_at: datetime) -> str | None:
+def build_ef_discord_message(text: str, received_at: datetime, *, net_position=None) -> str | None:
     """Build the former winner-portfolio notice, including current MXF data."""
     match = EF_POSITION_PATTERN.search(text)
     if not match:
@@ -452,7 +495,8 @@ def build_ef_discord_message(text: str, received_at: datetime) -> str | None:
     if strategy_code not in STRATEGY_NAMES or previous is None or new is None:
         return None
 
-    net_position = sum(_latest_ef_event_positions().values())
+    if net_position is None:
+        net_position = sum(_latest_ef_event_positions().values())
     if net_position > 0:
         net_position_text = f"多{net_position}口"
     elif net_position < 0:
@@ -786,7 +830,12 @@ async def telegram_message_handler(event) -> None:
 
     discord_content = text
     if route == "ef" and recorded:
-        discord_content = build_ef_discord_message(text, received_at) or text
+        # Capture this event's portfolio before yielding to the next signal.
+        net_position = sum(_latest_ef_event_positions().values())
+        async with _ef_lookup_lock:
+            discord_content = await asyncio.to_thread(
+                build_ef_discord_message, text, received_at, net_position=net_position
+            ) or text
     elif route == "h":
         try:
             observation = (

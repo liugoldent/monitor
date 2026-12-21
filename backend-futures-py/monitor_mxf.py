@@ -655,9 +655,33 @@ def _format_recommendation(signal: str) -> str:
     return "觀望"
 
 
-def _read_mtx_bvav_history() -> list[float]:
+def _market_csv_suffix(path: Path) -> list[dict]:
+    """Return recent one-line records, or [] to request a full CSV parse."""
+    with path.open("rb") as handle:
+        header = handle.readline()
+        start = handle.tell()
+        end = handle.seek(0, os.SEEK_END)
+        handle.seek(max(start, end - 8192))
+        if handle.tell() > start:
+            handle.readline()  # May have landed inside a row or UTF-8 character.
+        tail = handle.read()
+    if b'"' in header or b'"' in tail or not tail.endswith(b"\n"):
+        return []
+    return list(csv.DictReader(io.StringIO((header + tail).decode("utf-8"), newline="")))
+
+
+def _read_mtx_bvav_history(limit: int | None = None) -> list[float]:
     if not CSV_PATH.exists():
         return []
+
+    if limit and limit > 0:
+        recent = []
+        for row in reversed(_market_csv_suffix(CSV_PATH)):
+            value = _to_float(row.get("mtx_bvav"))
+            if value is not None:
+                recent.append(value)
+                if len(recent) == limit:
+                    return recent[::-1]
 
     values: list[float] = []
     with CSV_PATH.open("r", newline="", encoding="utf-8") as handle:
@@ -666,14 +690,14 @@ def _read_mtx_bvav_history() -> list[float]:
             value = _to_float(row.get("mtx_bvav"))
             if value is not None:
                 values.append(value)
-    return values
+    return values[-limit:] if limit and limit > 0 else values
 
 
 def _calculate_mtx_bvav_avg(current_value: float | None) -> float | None:
     if current_value is None:
         return None
 
-    history = _read_mtx_bvav_history()
+    history = _read_mtx_bvav_history(MTX_BVAV_AVG_WINDOW - 1)
     window = history[-(MTX_BVAV_AVG_WINDOW - 1):]
     window.append(current_value)
     if len(window) < MTX_BVAV_AVG_WINDOW:
@@ -690,20 +714,18 @@ def _ensure_mxf_csv_header() -> None:
     try:
         with CSV_PATH.open("r", newline="", encoding="utf-8") as handle:
             reader = csv.reader(handle)
-            rows = list(reader)
+            current_header = next(reader, None)
+            if current_header == MXF_CSV_HEADER:
+                return
+            data_rows = list(reader)
     except Exception:
         return
 
-    if not rows:
+    if current_header is None:
         with CSV_PATH.open("w", newline="", encoding="utf-8") as handle:
             csv.writer(handle).writerow(MXF_CSV_HEADER)
         return
 
-    current_header = rows[0]
-    if current_header == MXF_CSV_HEADER:
-        return
-
-    data_rows = rows[1:]
     normalized_rows: list[list[str]] = []
     for row in data_rows:
         record = {
@@ -811,6 +833,10 @@ def _read_latest_webhook_rows(limit: int = 2) -> list[dict]:
         return []
 
     try:
+        if limit > 0:
+            rows = _market_csv_suffix(WEBHOOK_DATA_1MIN_PATH)
+            if len(rows) >= limit:
+                return rows[-limit:]
         with WEBHOOK_DATA_1MIN_PATH.open("r", newline="", encoding="utf-8") as handle:
             rows = list(csv.DictReader(handle))
     except Exception:
