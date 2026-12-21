@@ -1,0 +1,227 @@
+"""Offline only. No account, network, signal writes or real Discord."""
+import json
+import tempfile
+import unittest
+from datetime import datetime, timedelta
+from decimal import Decimal as D
+from pathlib import Path
+from types import SimpleNamespace as NS
+from unittest.mock import patch, Mock
+
+import paper as p
+from strategy import signal, select, candidates
+
+T = datetime(2026,12,18,9,0,50,tzinfo=p.TZ)
+DAY = T.date()
+TS = T.timestamp()
+
+
+class PaperTests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.dir = Path(tmp.name)
+        for dep, value in [('STATE',self.dir),('SIGNALS',self.dir)]:
+            m=patch.object(p,dep,value)
+            m.start()
+            self.addCleanup(m.stop)
+        self.path=self.dir/'h3_signal_events.jsonl'
+
+    def journal(self, actions):
+        with self.path.open('w') as f:
+            for clock,side in actions:
+                dt=f'{DAY}T{clock}+08:00'
+                print(json.dumps(dict(source='h3_dual_source',route='h',received_at=dt,
+                                      observed_at=dt,direction=side)),file=f)
+
+    def test_reverse_twice_stays_cancelled(self):
+        seq=[('08:44:00',1),('08:46:35',-1),('08:47:00',-1)]
+        self.journal(seq)
+        self.assertEqual(signal(self.path,T)[0],-1)
+        self.journal(seq+[('08:58:00',1),('08:59:00',-1)])
+        self.assertEqual(signal(self.path,T),(0,T.replace(hour=8,minute=59,second=0).timestamp()))
+
+    def test_not_a_flip(self):
+        self.journal([('08:44:30',1),('08:47:02',1),('08:48:00',-1)])
+        self.assertIsNone(signal(self.path,T)[0])
+
+    def test_expiry(self):
+        def c(code,right,date):
+            return NS(code=code,option_right=right,delivery_date=date)
+        opts=NS(TXX=[c('P','OptionRight.Put','2026/12/18'),c('C','Call',str(DAY))],
+                TXO=[c('N','Put','2026/12/23')])
+        self.assertEqual(list(candidates(opts,DAY,-1)),['P'])
+
+    def test_nearest_eligible_otm(self):
+        for side in (1, -1):
+            strikes = {i:40000 + side*i*100 for i in range(-1,5)}
+            quotes = {i:(TS,19,20,1) for i in strikes}
+            quotes[1] = (TS,19,21,1)
+            quotes[2] = (TS,17,20,1)
+            quotes[3] = (TS,16,18,1)
+            self.assertEqual(select(strikes,quotes,side,40000,TS),3)
+
+    def test_choose_bidask(self):
+        quotes={'stale':(TS-4,18,20,3),'over':(TS,19,21,5),'none':(TS,18,20,0),
+                'ok':(TS,18,19.5,2),'itm':(TS,18,20,4),'cheap':(TS,6,8,8)}
+        strikes=dict.fromkeys(quotes,39000)
+        strikes['itm']=40100
+        self.assertEqual(select(strikes,quotes,-1,40000,TS),'ok')
+        self.assertIsNone(select(strikes,quotes,-1,40000,TS+6))
+
+    def test_entry_spread_inclusive_for_both_sides(self):
+        for side in (1, -1):
+            strike = {'X':40000 + side*100}
+            for bid,ask in [(18,20),(17,19),(18,19)]:
+                book = (TS,D(bid),D(ask),1)
+                self.assertEqual(select(strike,{'X':book},side,40000,TS),'X')
+                pos = p.simulate_buy('X',book,side)
+                self.assertEqual(pos['entry_spread'],str(ask-bid))
+                self.assertEqual(p.simulate_sell(pos,D('1'))['status'],'closed')
+
+    def test_wide_spread_skips_or_falls_back(self):
+        for bid in ('4.5','17.9'):
+            wide = (TS,D(bid),D(20),1)
+            quotes = {'TX442600L6':wide}
+            strikes = {'TX442600L6':42600,'other':42700}
+            self.assertIsNone(select(strikes,quotes,1,39261,TS))
+            with self.assertRaises(ValueError):
+                p.simulate_buy('TX442600L6',wide,1)
+            quotes['other'] = (TS,D(17),D(19),1)
+            self.assertEqual(select(strikes,quotes,1,39261,TS),'other')
+
+    def test_guard(self):
+        f=p.Feed()
+        f.api=Mock()
+        f.version=1
+        for i in range(49):
+            f.add(NS(code=str(i)),1)
+        f.prune()
+        with self.assertRaises(RuntimeError):
+            f.add(NS(code='extra'),1)
+        self.assertEqual(f.api.subscribe.call_count,49)
+
+    def fake_connect(self, connections, count, side=1):
+        sdk=Mock()
+        api=sdk.Shioaji.return_value
+        api.usage.return_value.connections=connections
+        opts=[NS(code=name+str(i),strike_price=40000+sign*(100+i*50),delivery_date=str(DAY),
+                 option_right='OptionRight.'+name) for i in range(count)
+              for sign,name in [(1,'Call'),(-1,'Put')]]
+        api.Contracts.Options=NS(TXX=opts)
+        api.Contracts.Futures.TMF.TMFR1=NS(code='future')
+        f=p.Feed()
+        f.spot=(TS,D(40000))
+        with patch.dict('sys.modules',shioaji=sdk), patch.dict('os.environ',
+                 API_KEY3='fake',SECRET_KEY3='test'),patch.object(p.time,'time',return_value=TS),\
+                 patch.object(p.time,'sleep'):
+            try:
+                strikes=f.connect(DAY,side)
+                self.assertLessEqual(len(strikes),48)
+            finally:
+                f.close()
+                api.login.assert_called_once_with('fake','test',subscribe_trade=False)
+                api.usage.assert_called_once()
+                api.logout.assert_called_once()
+                api.place_order.assert_not_called()
+                api.snapshots.assert_not_called()
+                if connections>=5 or not count:
+                    api.subscribe.assert_not_called()
+        return strikes,api
+
+    def test_full_connections(self):
+        with self.assertRaisesRegex(RuntimeError,'shared connections full'):
+            self.fake_connect(5,70)
+
+    def test_no_expiry(self):
+        self.assertEqual(self.fake_connect(2,0)[0],{})
+
+    def test_cap_including_future(self):
+        for side,name in [(1,'Call'),(-1,'Put')]:
+            strikes,api=self.fake_connect(3,90,side)
+            self.assertEqual(len(strikes),48)
+            self.assertEqual(set(strikes),{name+str(i) for i in range(48)})
+            self.assertEqual(api.subscribe.call_count,49)
+            self.assertEqual(api.unsubscribe.call_count,49)
+            codes=[c.args[0].code for c in api.subscribe.call_args_list]
+            self.assertEqual(codes[0],'future')
+            self.assertTrue(all(k.startswith(name) for k in codes[1:]))
+
+    def test_small_pool(self):
+        strikes,api=self.fake_connect(3,3,-1)
+        self.assertEqual(len(strikes),3)
+        self.assertEqual(api.subscribe.call_count,4)
+
+    def test_flat_no_login(self):
+        self.assertEqual(p.Feed().connect(DAY,0),{})
+
+    def test_non_expiry_never_reads_signal_or_logs_in(self):
+        sdk = Mock()
+        with patch.dict('sys.modules',shioaji=sdk), patch.object(p,'read_signal',return_value=1) as read:
+            for y,m,d in [(2026,12,21), (2026,12,25), (2027,9,15), (2028,1,5)]:
+                for clock in [(8,48,0),(9,0,49)]:
+                    stamp = datetime(y,m,d,*clock,tzinfo=p.TZ)
+                    p.step(stamp)
+                    self.assertEqual(p.Feed().connect(stamp.date(),1),{})
+            read.assert_not_called()
+            sdk.Shioaji.assert_not_called()
+            self.assertFalse(list(self.dir.iterdir()))
+
+    def test_expiries_include_shifted_days(self):
+        with patch.object(p,'read_signal',return_value=-1), patch.object(p,'Feed') as feed:
+            feed.return_value.connect.return_value = {}
+            for y,m,d in [(2026,12,23),(2026,12,28),(2027,1,4),(2027,9,16)]:
+                stamp = datetime(y,m,d,8,48,tzinfo=p.TZ)
+                p.step(stamp)
+                p.step(stamp)
+                feed.return_value.connect.assert_called_with(stamp.date(),-1)
+            self.assertEqual(feed.return_value.connect.call_count,4)
+
+    def test_paper_book(self):
+        f=p.Feed()
+        f.book(None,NS(code='P',simtrade=False,datetime=T,bid_price=[18],
+                       ask_price=[19],bid_volume=[1],ask_volume=[2]))
+        self.assertEqual(f.snapshot_local()[1]['P'],(TS,18,19,2))
+
+    def test_no_second_attempt(self):
+        with patch.object(p,'read_signal',return_value=1),patch.object(p,'Feed') as feed:
+            feed.return_value.connect.side_effect=TimeoutError()
+            p.step(T-timedelta(seconds=5))
+            p.step(T-timedelta(seconds=4))
+            self.assertEqual(feed.return_value.connect.call_count,1)
+
+    def test_cancel_before_login(self):
+        with patch.object(p,'read_signal',return_value=0),patch.object(p,'Feed') as feed:
+            p.step(T-timedelta(seconds=5))
+            feed.assert_not_called()
+
+    def replay(self, side_after, end):
+        f=Mock()
+        f.connect.return_value={'P':D(39000)}
+        f.snapshot_local.side_effect=[((TS,D(40000)),{'P':(TS,D(18),D(19),1)}),
+                                      (None,{'P':(end.timestamp(),D(10),D(11),1)})]
+        with patch.object(p,'now',side_effect=[T]*8+[end]*6), \
+             patch.object(p,'read_signal',side_effect=[-1,side_after]), \
+             patch.object(p.time,'time',return_value=end.timestamp()):
+            p.run_day(DAY,-1,f)
+        return json.loads((self.dir/f'{DAY}.json').read_text())
+
+    def test_stop(self):
+        state=self.replay(1,T+timedelta(minutes=2))
+        self.assertEqual(state['pnl'],'-450')
+        self.assertEqual(state['status'],'closed')
+        self.assertIn('H3',state['reason'])
+
+    def test_noon(self):
+        state=self.replay(-1,T.replace(hour=12,second=0))
+        self.assertEqual(state['reason'],'中午定時')
+
+    def test_no_live_path(self):
+        src=Path(p.__file__).read_text('utf8')
+        for term in ['place_order','activate_ca','snapshots(','kbars(','ticks(','update_order','cancel_order']:
+            self.assertNotIn(term,src)
+        self.assertEqual(src.count('.login('),1)
+
+
+if __name__=='__main__':
+    unittest.main()

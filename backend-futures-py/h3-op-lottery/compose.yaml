@@ -1,0 +1,30 @@
+name: h3-op-lottery
+services:
+  paper:
+    image: monitor-app:local
+    pull_policy: never
+    container_name: monitor-h3-op-lottery-paper
+    working_dir: /tmp
+    command: ["python", "-B", "-u", "/app/paper.py"]
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs:
+      - /tmp
+    environment:
+      TZ: Asia/Taipei
+      HOME: /tmp
+      SJ_LOG_PATH: /tmp/quote.log
+      API_KEY3: ${API_KEY3:?missing API_KEY3}
+      SECRET_KEY3: ${SECRET_KEY3:?missing SECRET_KEY3}
+      DISCORD_OP_LOTTERY_WEBHOOK_URL: ${DISCORD_OP_LOTTERY_WEBHOOK_URL:?missing webhook}
+    volumes:
+      - .:/app:ro
+      - ../telegram-relay-records:/signals:ro
+      - state:/state
+    logging:
+      driver: json-file
+      options: {max-size: 5m, max-file: "2"}
+volumes:
+  state: {}
