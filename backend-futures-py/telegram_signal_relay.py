@@ -25,6 +25,7 @@ from h_signal import h2_direction, is_h_signal, parse_h_direction, parse_h_event
 from h_signal import normalize_h_record_message as _normalize_h_record_message
 from chart_mongo import mirror_batch, mirror_row, remove_trade_rows
 from strategy_trade_sync import StrategyTradeSync
+from market_archive import history_lines
 
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -423,7 +424,7 @@ class _LatestMarketRow:
                     checksum.update(block)
             if file.tell() == size and checksum.digest() == digest:
                 suffix = file.read()
-                if not suffix:
+                if not suffix and latest_at is not None:
                     return value
                 checksum.update(suffix)
                 source = header + suffix
@@ -452,6 +453,16 @@ class _LatestMarketRow:
                     latest_at, value = stamp, candidate
         if cacheable:
             self.snapshot = (end, checksum.digest(), latest_at, value)
+        if latest_at is None and (path.parent / "archive").is_dir():
+            with history_lines(path) as lines:
+                for row in csv.DictReader(lines):
+                    try:
+                        stamp = datetime.strptime(row.get(self.time_field, ""), "%Y-%m-%d %H:%M:%S").replace(tzinfo=TZ)
+                        candidate = self.parse_value(row)
+                    except (TypeError, ValueError):
+                        continue
+                    if stamp <= cutoff and (latest_at is None or stamp > latest_at):
+                        latest_at, value = stamp, candidate
         return value
 
 

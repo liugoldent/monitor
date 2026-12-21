@@ -13,6 +13,7 @@ from zoneinfo import ZoneInfo
 from pymongo import MongoClient
 from goodway_guerrilla import fetch_goodway_history
 from chart_mongo import mirror_row
+from market_archive import history_lines, writer_lock
 from rollover_points import RolloverPoints
 from l_simulation import LSimulation, WEBHOOK as L_WEBHOOK_ENV
 
@@ -684,7 +685,7 @@ def _read_mtx_bvav_history(limit: int | None = None) -> list[float]:
                     return recent[::-1]
 
     values: list[float] = []
-    with CSV_PATH.open("r", newline="", encoding="utf-8") as handle:
+    with history_lines(CSV_PATH) as handle:
         reader = csv.DictReader(handle)
         for row in reader:
             value = _to_float(row.get("mtx_bvav"))
@@ -767,19 +768,19 @@ def append_tradeinfo_csv(payload: object, now: datetime) -> dict[str, object] | 
     trend = _get_trend(mtx_bvav, mtx_bvav_avg)
 
     CSV_PATH.parent.mkdir(parents=True, exist_ok=True)
-    _ensure_mxf_csv_header()
     timestamp = now.strftime("%Y-%m-%d %H:%M:%S")
-    with CSV_PATH.open("a", newline="", encoding="utf-8") as handle:
-        writer = csv.writer(handle)
-        writer.writerow([
-            timestamp,
-            _format_int(tx_bvav),
-            _format_int(mtx_bvav),
-            _format_int(mtx_tbta),
-            _format_int(mtx_bvav_avg),
-            signal,
-            trend,
-        ])
+    with writer_lock(CSV_PATH):
+        _ensure_mxf_csv_header()
+        with CSV_PATH.open("a", newline="", encoding="utf-8") as handle:
+            csv.writer(handle).writerow([
+                timestamp,
+                _format_int(tx_bvav),
+                _format_int(mtx_bvav),
+                _format_int(mtx_tbta),
+                _format_int(mtx_bvav_avg),
+                signal,
+                trend,
+            ])
 
     return {
         "time": timestamp,
@@ -837,7 +838,7 @@ def _read_latest_webhook_rows(limit: int = 2) -> list[dict]:
             rows = _market_csv_suffix(WEBHOOK_DATA_1MIN_PATH)
             if len(rows) >= limit:
                 return rows[-limit:]
-        with WEBHOOK_DATA_1MIN_PATH.open("r", newline="", encoding="utf-8") as handle:
+        with history_lines(WEBHOOK_DATA_1MIN_PATH) as handle:
             rows = list(csv.DictReader(handle))
     except Exception:
         return []

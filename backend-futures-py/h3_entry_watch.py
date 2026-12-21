@@ -16,6 +16,7 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from h_signal import parse_h_event_direction
+from market_archive import history_lines
 
 
 ENTRY = Decimal("0.025")
@@ -160,7 +161,7 @@ def seed_from_export(source: Path):
 
 def _quotes(path, cutoff, since):
     result = []
-    with path.open(encoding="utf-8-sig", newline="") as handle:
+    with history_lines(path, since) as handle:
         for row in csv.DictReader(handle):
             if row.get("Symbol") != "MXF1!" or row.get("Timeframe") != "1":
                 continue

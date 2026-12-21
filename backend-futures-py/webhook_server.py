@@ -21,6 +21,7 @@ if BASE_DIR not in sys.path:
 
 from strategy_common import TZ, ensure_csv_header
 from chart_mongo import mirror_row
+from market_archive import writer_lock
 
 TV_DOC_DIR = os.path.join(BASE_DIR, "tv_doc")
 
@@ -111,9 +112,10 @@ def _build_webhook_row(data: dict[str, object], current_time: str) -> tuple[str,
 
 def _append_webhook_row(path: str, row: list[object]) -> None:
     """Append a received webhook candle to the target CSV."""
-    ensure_csv_header(path, CSV_HEADER)
-    with open(path, "a", newline="", encoding="utf-8") as handle:
-        csv.writer(handle).writerow(row)
+    with writer_lock(path):
+        ensure_csv_header(path, CSV_HEADER)
+        with open(path, "a", newline="", encoding="utf-8") as handle:
+            csv.writer(handle).writerow(row)
 
 
 class WebhookHandler(http.server.BaseHTTPRequestHandler):

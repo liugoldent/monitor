@@ -8,6 +8,8 @@ from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 
+from market_archive import archived_parts
+
 
 LEVELS = (500, 1800, 2300)
 HEADER = "timestamp,action,side,price,pnl,quantity"
@@ -74,6 +76,11 @@ def _since(path, column, start):
         header = next(csv.reader([f.readline().decode("utf-8-sig")]))
         index = header.index(column)
         first = f.tell()
+        f.seek(0)
+        for part in archived_parts(path, f, start):
+            for fields in csv.reader(part.decode("utf-8").splitlines()):
+                if len(fields) == len(header) and fields[index] >= start:
+                    yield dict(zip(header, fields))
         end = f.seek(0, 2)
         size = 65536
         while True:

@@ -9,6 +9,7 @@ from pathlib import Path
 from tempfile import NamedTemporaryFile
 
 from h_signal import parse_h2_receipt
+from market_archive import history_lines
 
 
 FIELDS = ("timestamp", "action", "side", "price", "pnl", "quantity")
@@ -131,7 +132,7 @@ def _quotes(path, signal_times):
     earliest = min(signal_times) - timedelta(seconds=120)
     latest = max(signal_times)
     quotes = []
-    with path.open(encoding="utf-8-sig", newline="") as handle:
+    with history_lines(path, earliest.strftime("%Y-%m")) as handle:
         for row in csv.DictReader(handle):
             if row.get("Symbol") != "MXF1!" or row.get("Timeframe") != "1":
                 continue
