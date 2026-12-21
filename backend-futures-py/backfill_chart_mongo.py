@@ -11,6 +11,7 @@ from datetime import date, timedelta
 from pathlib import Path
 
 from chart_mongo import ensure_query_indexes, mirror_batch
+from market_archive import history_lines
 
 ROOT = Path(__file__).resolve().parent
 SOURCES = {
@@ -25,7 +26,7 @@ SOURCES = {
 
 
 def selected_dates(days: int) -> tuple[list[str], set[str]]:
-    with SOURCES["webhook_data_1min.csv"].open(newline="", encoding="utf-8-sig") as handle:
+    with history_lines(SOURCES["webhook_data_1min.csv"]) as handle:
         dates = set()
         for row in csv.DictReader(handle):
             try:
@@ -62,7 +63,7 @@ def backfill(source: str, path: Path, dry_run: bool, batch_size: int, dates: set
         return 0
     count = 0
     batch = []
-    with path.open(newline="", encoding="utf-8-sig") as handle:
+    with history_lines(path) as handle:
         for number, row in enumerate(csv.DictReader(handle), start=1):
             if source in {"webhook_data_1min.csv", "mxf_value.csv"} and row_date(source, row) not in dates:
                 continue

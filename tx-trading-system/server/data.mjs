@@ -1,4 +1,5 @@
 import { readFile, stat } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
 import { parse } from 'csv-parse/sync';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -64,6 +65,35 @@ export function joinRows(candles, chips) {
     return result;
   });
 }
+// The previous month exists in both places. Only indexed months strictly
+// before this live snapshot belong to the historical prefix.
+export async function marketText(file) {
+  const live = await readFile(file, 'utf8');
+  const root = path.join(path.dirname(file), 'archive');
+  const name = path.basename(file);
+  let index;
+  try {
+    index = JSON.parse(await readFile(path.join(root, name + '.index.json'), 'utf8'));
+  } catch (error) {
+    if (error.code === 'ENOENT') return live;
+    throw error;
+  }
+  const start = live.indexOf('\n') + 1;
+  const first = live.slice(start, start + 7);
+  const parts = [live.slice(0, start)];
+  for (const month of Object.keys(index).sort()) {
+    if (!/^\d{4}-\d{2}$/.test(month)) throw new Error('Invalid archive month');
+    if (first && month >= first) continue;
+    const data = await readFile(path.join(root, month, name));
+    if (createHash('sha256').update(data).digest('hex') !== index[month]) {
+      throw new Error('Invalid market archive: ' + month);
+    }
+    parts.push(data.toString('utf8').slice(start));
+  }
+  parts.push(live.slice(start));
+  return parts.join('');
+}
+
 let cache;
 let pending;
 export async function loadData() {
@@ -72,7 +102,7 @@ export async function loadData() {
   if (cache?.signature === signature) return cache;
   if (pending) return pending;
   pending = (async () => {
-    const texts = await Promise.all(Object.values(files).map(file => readFile(file, 'utf8')));
+    const texts = await Promise.all(Object.values(files).map(marketText));
     const candles = normalize(texts[0], 'candles');
     const chips = normalize(texts[1], 'chips');
     const rows = joinRows(candles.rows, chips.rows);

@@ -1,6 +1,28 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { timestamp, normalize, joinRows } from './data.mjs';
+import { timestamp, normalize, joinRows, marketText } from './data.mjs';
+import { createHash } from 'node:crypto';
+import { mkdir, mkdtemp, writeFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+
+test('monthly CSV history is identical before and after rotating the live prefix', async t => {
+  const base = await mkdtemp(path.join(tmpdir(), 'market-history-'));
+  t.after(() => rm(base, { recursive: true, force: true }));
+  const file = path.join(base, 'mxf_value.csv');
+  const archive = path.join(base, 'archive');
+  await mkdir(path.join(archive, '2026-11'), { recursive: true });
+  const header = 'time,value\r\n';
+  const old = header + '2026-11-30 23:59:00,123\r\n';
+  const recent = '2026-12-01 00:00:00,456\r\n';
+  await writeFile(path.join(archive, '2026-11', 'mxf_value.csv'), old);
+  await writeFile(path.join(archive, 'mxf_value.csv.index.json'),
+    JSON.stringify({ '2026-11': createHash('sha256').update(old).digest('hex') }));
+  for (const text of [old + recent, header + recent]) {
+    await writeFile(file, text);
+    assert.equal(await marketText(file), old + recent);
+  }
+});
 
 test('timestamps use explicit Taipei timezone, normalize seconds and reject malformed times', () => {
   assert.equal(timestamp('2026-11-02 08:45:00'), Date.parse('2026-11-02T00:45:00Z') / 1000);

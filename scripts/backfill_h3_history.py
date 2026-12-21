@@ -3,10 +3,14 @@ from __future__ import annotations
 import argparse
 import csv
 import shutil
+import sys
 from bisect import bisect_right
 from datetime import datetime, timedelta
 from pathlib import Path
 
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "backend-futures-py"))
+from market_archive import history_lines
 
 TIME_FORMAT = "%Y-%m-%d %H:%M:%S"
 SOURCE_TIME_FORMAT = "%Y/%m/%d %H:%M:%S"
@@ -48,7 +52,7 @@ def parse_args() -> argparse.Namespace:
 
 
 def read_csv(path: Path) -> list[dict[str, str]]:
-    with path.open(newline="", encoding="utf-8-sig") as handle:
+    with history_lines(path) as handle:
         return list(csv.DictReader(handle))
 
 
