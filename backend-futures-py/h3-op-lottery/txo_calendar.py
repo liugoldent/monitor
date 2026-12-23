@@ -43,3 +43,16 @@ EXPIRIES = frozenset(date(year, month, day)
                      for year, months in _MONTHS.items()
                      for month, days in enumerate(months, 1)
                      for day in days)
+
+# TAIFEX 115/116 年期貨集中交易市場開（休）市日期表，包括春節前無交易日。
+_CLOSED = {
+    2026: {101, 212, 213, 216, 217, 218, 219, 220, 227, 403, 406, 501,
+           619, 925, 928, 1009, 1026, 1225},
+    2027: {101, 202, 203, 204, 205, 208, 209, 210, 301, 405, 406, 430,
+           609, 915, 928, 1011, 1025, 1224, 1231},
+}
+
+
+def trading_day(day):
+    return (day.weekday() < 5 and day.year in _CLOSED
+            and day.month*100 + day.day not in _CLOSED[day.year])

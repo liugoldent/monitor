@@ -1,10 +1,10 @@
-"""H3 same-day options. No broker or HTTP dependency."""
+"""H3 nearest-expiry options. No broker or HTTP dependency."""
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal as D
 import json
 
 TZ = timezone(timedelta(hours=8))
-ENTRY = 9*3600 + 50
+ENTRY = 9*3600
 NOON = 12*3600
 CAP = D('20')
 MAX_ENTRY_SPREAD = D('2')
@@ -50,6 +50,7 @@ def signal(path, now):
 
 
 def candidates(options, day, side):
+    nearest = None
     pool = {}
     for group in GROUPS:
         try:
@@ -57,11 +58,19 @@ def candidates(options, day, side):
         except (KeyError, AttributeError):
             continue
         for c in contracts:
-            date = str(c.delivery_date).replace('/', '').replace('-', '')
+            raw = str(c.delivery_date).replace('/', '').replace('-', '')
+            if len(raw) != 8 or not raw.isdigit():
+                continue
+            expiry = datetime.strptime(raw, '%Y%m%d').date()
+            if expiry < day or (nearest and expiry > nearest):
+                continue
+            if expiry != nearest:
+                nearest = expiry
+                pool.clear()
             right = str(c.option_right).split('.')[-1]
-            if date == day.strftime('%Y%m%d') and right == ('Call' if side == 1 else 'Put'):
+            if right == ('Call' if side == 1 else 'Put'):
                 pool[c.code] = c
-    return pool
+    return nearest, pool
 
 
 def entry_allowed(bid, ask, size):

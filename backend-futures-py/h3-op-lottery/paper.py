@@ -7,7 +7,8 @@ from decimal import Decimal as D
 from pathlib import Path
 from threading import Lock
 from urllib.parse import urlparse
-from txo_calendar import EXPIRIES
+from txo_calendar import EXPIRIES, trading_day
+from performance import bucket, summarize
 
 from strategy import (TZ, ENTRY, NOON, CAP, candidates, local, seconds, select, signal,
                       simulate_buy, simulate_sell, require_long, PositionError, MAX_ENTRY_SPREAD)
@@ -48,9 +49,18 @@ def verify_position(day, pos, code, side):
     except (OSError, ValueError) as exc:
         raise PositionError('無法讀取當日模擬持倉') from exc
     require_long(saved, code, side)
+    if any(pos.get(k) != saved.get(k) for k in ('version', 'expiry', 'dte', 'bucket')):
+        raise PositionError('模擬持倉到期資料不符')
     for key in ('entered', 'strike', 'buy', 'cost', 'quote_time'):
         if pos.get(key) is None or saved.get(key) != pos[key]:
             raise PositionError('當日模擬持倉與進場紀錄不符')
+
+
+def refresh_stats():
+    rows = (json.loads(path.read_text('utf8')) for path in STATE.glob('20??-??-??.json'))
+    stats = summarize(rows)
+    save(STATE/'performance-v2.json', stats)
+    return stats
 
 
 def record(day, state, text=None):
@@ -58,12 +68,22 @@ def record(day, state, text=None):
     save(STATE/f'{day}.json', state)
     with (STATE/'events.jsonl').open('a', encoding='utf8') as f:
         f.write(json.dumps(state, ensure_ascii=False)+'\n')
+    if state.get('version') == 2 and 'entered' in state:
+        try:
+            stats = refresh_stats()
+            if text and state['status'] == 'closed':
+                for name, item in stats.items():
+                    rate = item['win_pct']
+                    pct = f'{rate}%' if rate is not None else '—'
+                    text += f"\n{name} 已平 {item['closed']} 筆，勝率 {pct}，累計 {item['pnl']} 元，待核對 {item['unresolved']} 筆"
+        except (OSError, ValueError, KeyError, ArithmeticError) as exc:
+            print('performance', type(exc).__name__)
     if text:
         notify(day, text)
 
 
 def notify(day, text):
-    message = f'【H3 結算日・純模擬】{day} {now():%H:%M:%S} {text}'
+    message = f'【H3 OP-Lottery V2・純模擬】{day} {now():%H:%M:%S} {text}'
     print(message)
     save(STATE/f'notify-{time.time_ns()}.json', {'content': message, 'allowed_mentions': {'parse': []}})
 
@@ -124,7 +144,7 @@ class Feed:
         self.subs[c.code] = (c, kind)
 
     def connect(self, day, side):
-        if day not in EXPIRIES or side not in (-1, 1):
+        if not trading_day(day) or side not in (-1, 1):
             return {}
         import shioaji as sj
         self.api = sj.Shioaji(simulation=False)
@@ -134,7 +154,7 @@ class Feed:
         if not 1 <= self.api.usage().connections < 5:
             raise RuntimeError('shared connections full')
         opt = self.api.Contracts.Options
-        contracts = candidates(opt, day, side)
+        self.expiry, contracts = candidates(opt, day, side)
         strikes = {k: D(str(c.strike_price)) for k,c in contracts.items()}
         if not strikes:
             return {}
@@ -179,9 +199,12 @@ def run_day(day, side, feed):
 
     strikes = feed.connect(day, side)
     if not strikes:
-        record(day, dict(status='no_expiry'))
-        return
-    record(day, dict(status='watch', side=side), f'H3 轉{"多" if side==1 else "空"}，只看 {"Call" if side==1 else "Put"}，監看 {len(strikes)} 檔，09:00:50 選離現價最近的合格價外合約。')
+        return skip('找不到最近到期的同向合約')
+    days = (feed.expiry-day).days
+    meta = dict(version=2, expiry=feed.expiry.isoformat(), dte=days, bucket=bucket(days))
+    label = f"{feed.expiry} 到期 {meta['bucket']}"
+    record(day, dict(status='watch', side=side, **meta),
+           f'H3 轉{"多" if side==1 else "空"}，{label}，監看 {len(strikes)} 檔，09:00:00 選約。')
     while seconds(now()) < ENTRY-12:
         time.sleep(.1)
     if seconds(now()) < ENTRY-1:
@@ -201,52 +224,40 @@ def run_day(day, side, feed):
     if not code:
         return skip(f'沒有符合委賣 ≤ {CAP} 點且價差 ≤ {MAX_ENTRY_SPREAD} 點的有效價外報價')
     pos = simulate_buy(code, books[code], side)
-    pos.update(strike=str(strikes[code]), reference=str(spot[1]), entered=stamp.isoformat())
-    record(day, pos, f'模擬買進 {"Call" if side==1 else "Put"} {code} 一口，履約價 {strikes[code]}，'
+    pos.update(**meta, strike=str(strikes[code]), reference=str(spot[1]), entered=stamp.isoformat())
+    record(day, pos, f'{label} 模擬買進 {"Call" if side==1 else "Put"} {code} 一口，履約價 {strikes[code]}，'
            f'委買 {pos["entry_bid"]} 點，委賣 {pos["buy"]} 點，價差 {pos["entry_spread"]} 點，權利金 {pos["cost"]} 元。')
     feed.prune(code)
-    reason = None
+    while seconds(now()) < NOON and now().date() == day:
+        time.sleep(.25)
+    verify_position(day, pos, code, side)
+    pos.update(reason='中午定時', triggered=now().isoformat())
+    record(day, pos)
     while True:
         stamp = now()
-        if stamp.date()!=day or seconds(stamp)>=48600:
+        if stamp.date() != day or seconds(stamp) >= 48600:
             verify_position(day, pos, code, side)
-            record(day, dict(pos,status='unpriced'), f'{code} 無有效出場報價，待核對結算，未計損益。')
+            record(day, dict(pos, status='unpriced'), f'{code} 無有效出場報價，未計損益。')
             return
-        if not reason:
-            if seconds(stamp)>=NOON:
-                reason = '中午定時'
-            else:
-                try:
-                    if read_signal()!=side:
-                        reason = 'H3 反向或轉平'
-                except (OSError, ValueError, KeyError, TypeError):
-                    if not pos.get('stale'):
-                        verify_position(day, pos, code, side)
-                        pos['stale'] = True
-                        record(day, pos, 'H3 資料暫時異常，仍監看部位。')
-            if reason:
-                verify_position(day, pos, code, side)
-                pos.update(reason=reason, triggered=stamp.isoformat())
-                record(day,pos)
-        if reason:
-            book = feed.snapshot_local()[1].get(code)
-            if book and 0 <= time.time()-book[0] <= 3 and book[1]>0:
-                verify_position(day, pos, code, side)
-                closed = simulate_sell(pos, book[1], code=code, side=side)
-                record(day,closed,f'{reason} 模擬賣出平倉 {code}，委買 {book[1]} 點，毛損益 {closed["pnl"]} 元。當日結束。')
-                return
-            if not pos.get('pending'):
-                verify_position(day, pos, code, side)
-                pos['pending'] = True
-                record(day,pos,f'{reason}，{code} 暫無有效委買，等待新報價。')
+        book = feed.snapshot_local()[1].get(code)
+        if book and 0 <= time.time()-book[0] <= 3 and book[1] > 0:
+            verify_position(day, pos, code, side)
+            closed = simulate_sell(pos, book[1], code=code, side=side)
+            closed.update(exited=now().isoformat(), exit_quote_time=book[0])
+            record(day, closed, f'{label} 中午定時模擬平倉 {code}，委買 {book[1]} 點，毛損益 {closed["pnl"]} 元。')
+            return
+        if not pos.get('pending'):
+            verify_position(day, pos, code, side)
+            pos['pending'] = True
+            record(day, pos, f'中午定時，{code} 暫無有效委買，等待新報價。')
         time.sleep(.25)
 
 
 def report_idle(day):
     if day.year not in CALENDAR_YEARS:
-        reason = '結算日曆尚未涵蓋今年，無法確認結算日'
-    elif day not in EXPIRIES:
-        reason = '今日非臺指選擇權結算日'
+        reason = '交易日曆尚未涵蓋今年'
+    elif not trading_day(day):
+        reason = '今日休市'
     else:
         try:
             side = read_signal()
@@ -254,7 +265,7 @@ def report_idle(day):
             reason = 'H3 資料異常，無法確認開盤訊號'
         else:
             if side is None:
-                reason = '今日為結算日，H3 開盤策略未觸發'
+                reason = 'H3 開盤策略未觸發'
             elif side == 0:
                 reason = 'H3 開盤後已反向或轉平'
             else:
@@ -270,7 +281,7 @@ def step(stamp):
         if day.weekday() < 5 and not path.exists():
             report_idle(day)
         return
-    if day not in EXPIRIES or not 31680 <= clock < ENTRY or path.exists():
+    if not trading_day(day) or not 31680 <= clock < ENTRY or path.exists():
         return
     side = read_signal()
     if not side:
@@ -292,7 +303,7 @@ def step(stamp):
             pass
         notify(day, f'平倉保護：{exc}，未模擬賣出，請核對持倉。')
     except Exception as exc:
-        prior = json.loads(path.read_text())
+        prior = json.loads(path.read_text('utf8'))
         cause = '共用連線已滿' if str(exc)=='shared connections full' else type(exc).__name__
         record(day,dict(prior,status='interrupted',previous=prior['status']),
                f'行情或訊號中斷 {cause}，停止模擬，不重登。')
@@ -311,14 +322,15 @@ def main():
         Thread(target=notify_worker,args=(url,),daemon=True).start()
         today = now().date()
         upcoming = min((d for d in EXPIRIES if d >= today), default=None)
-        print(f'H3 paper only | API_KEY3 | H3 side only | max subscriptions={MAX_SUBSCRIPTIONS}'
+        print(f'H3 OP-Lottery V2 paper only | API_KEY3 | H3 side only | max subscriptions={MAX_SUBSCRIPTIONS}'
               f' | max entry spread={MAX_ENTRY_SPREAD}'
               f' | pre-login TXO calendar | next={upcoming} | last={max(EXPIRIES)}')
         for path in sorted(STATE.glob('20??-??-??.json')):
-            old=json.loads(path.read_text())
+            old=json.loads(path.read_text('utf8'))
             if old['status'] in ('open','watch','reserved'):
                 record(path.stem,dict(old,status='interrupted',previous=old['status']),
                        '模擬曾中斷，當日不重登、不補單，未結部位需另核對。')
+        refresh_stats()
         last_error = 0
         while True:
             try:

@@ -11,7 +11,7 @@ from unittest.mock import patch, Mock
 import paper as p
 from strategy import signal, select, candidates
 
-T = datetime(2026,12,18,9,0,50,tzinfo=p.TZ)
+T = datetime(2026,12,18,9,0,0,tzinfo=p.TZ)
 DAY = T.date()
 TS = T.timestamp()
 
@@ -50,7 +50,12 @@ class PaperTests(unittest.TestCase):
             return NS(code=code,option_right=right,delivery_date=date)
         opts=NS(TXX=[c('P','OptionRight.Put','2026/12/18'),c('C','Call',str(DAY))],
                 TXO=[c('N','Put','2026/12/23')])
-        self.assertEqual(list(candidates(opts,DAY,-1)),['P'])
+        for offset in (0, 1, 2):
+            expiry, pool = candidates(opts,DAY-timedelta(days=offset),-1)
+            self.assertEqual((expiry,list(pool)), (DAY,['P']))
+        self.assertEqual(list(candidates(opts,DAY+timedelta(days=1),-1)[1]),['N'])
+        opts.TXX = [c('C','Call',str(DAY))]
+        self.assertEqual(candidates(opts,DAY,-1), (DAY, {}))
 
     def test_nearest_eligible_otm(self):
         for side in (1, -1):
@@ -114,15 +119,16 @@ class PaperTests(unittest.TestCase):
 
     def test_closed_ledger_cannot_be_reopened_by_exit_trigger(self):
         path = self.dir/f'{DAY}.json'
-        def reverse():
+        def reverse(code):
             p.save(path, {'status':'closed', 'long_qty':0})
             return 1
         feed = Mock()
         feed.connect.return_value = {'P':D(39000)}
         feed.snapshot_local.return_value = ((TS,D(40000)), {'P':(TS,D(18),D(19),1)})
-        signals = iter([lambda: -1, lambda: -1, reverse])
-        with patch.object(p, 'Feed', return_value=feed), patch.object(p, 'now', return_value=T), \
-             patch.object(p, 'read_signal', side_effect=lambda: next(signals)()), \
+        feed.expiry = DAY
+        feed.prune.side_effect = reverse
+        with patch.object(p, 'Feed', return_value=feed), patch.object(p, 'now', side_effect=[T]*6+[T.replace(hour=12)]*8), \
+             patch.object(p, 'read_signal', return_value=-1), \
              patch.object(p, 'simulate_sell') as sell, patch.object(p, 'notify') as notice:
             p.step(T-timedelta(seconds=5))
             sell.assert_not_called()
@@ -206,11 +212,11 @@ class PaperTests(unittest.TestCase):
     def test_flat_no_login(self):
         self.assertEqual(p.Feed().connect(DAY,0),{})
 
-    def test_non_expiry_never_reads_signal_or_logs_in(self):
+    def test_holiday_never_reads_signal_or_logs_in(self):
         sdk = Mock()
         with patch.dict('sys.modules',shioaji=sdk), patch.object(p,'read_signal',return_value=1) as read:
-            for y,m,d in [(2026,12,21), (2026,12,25), (2027,9,15), (2028,1,5)]:
-                for clock in [(8,48,0),(9,0,49)]:
+            for y,m,d in [(2026,12,19), (2026,12,25), (2027,9,15), (2028,1,5)]:
+                for clock in [(8,48,0),(8,59,59)]:
                     stamp = datetime(y,m,d,*clock,tzinfo=p.TZ)
                     p.step(stamp)
                     self.assertEqual(p.Feed().connect(stamp.date(),1),{})
@@ -230,16 +236,16 @@ class PaperTests(unittest.TestCase):
 
     def test_non_expiry_notice_window(self):
         monday = T.replace(day=21)
-        with patch.object(p, 'read_signal') as read, patch.object(p, 'Feed') as feed:
+        with patch.object(p, 'read_signal', return_value=None) as read, patch.object(p, 'Feed') as feed:
             p.step(T.replace(day=19))
             p.step(monday.replace(minute=5, second=0))
             self.assertFalse(list(self.dir.iterdir()))
             p.step(monday)
             p.step(monday+timedelta(seconds=1))
-            read.assert_not_called()
+            read.assert_called_once()
             feed.assert_not_called()
         notice, = self.dir.glob('notify-*.json')
-        self.assertIn('非臺指選擇權結算日', notice.read_text('utf8'))
+        self.assertIn('開盤策略未觸發', notice.read_text('utf8'))
 
     def test_idle_preserves_existing_status(self):
         with patch.object(p, 'notify') as notice, patch.object(p, 'read_signal') as read:
@@ -282,26 +288,57 @@ class PaperTests(unittest.TestCase):
             p.step(T-timedelta(seconds=5))
             feed.assert_not_called()
 
-    def replay(self, side_after, end):
-        f=Mock()
-        f.connect.return_value={'P':D(39000)}
-        f.snapshot_local.side_effect=[((TS,D(40000)),{'P':(TS,D(18),D(19),1)}),
-                                      (None,{'P':(end.timestamp(),D(10),D(11),1)})]
-        with patch.object(p,'now',side_effect=[T]*8+[end]*6), \
-             patch.object(p,'read_signal',side_effect=[-1,side_after]), \
-             patch.object(p.time,'time',return_value=end.timestamp()):
-            p.run_day(DAY,-1,f)
-        return json.loads((self.dir/f'{DAY}.json').read_text())
+    def test_v2_fixed_noon_on_all_trading_days(self):
+        for n, name in enumerate(('D0','D1','D2+')):
+            start = T-timedelta(days=n)
+            end = start.replace(hour=12)
+            clock = [start]
+            feed = Mock(expiry=DAY)
+            feed.connect.return_value = {'P':D(39000)}
+            feed.snapshot_local.side_effect = [
+                ((start.timestamp(),D(40000)),{'P':(start.timestamp(),D(18),D(19),1)}),
+                (None,{'P':(end.timestamp(),D(10),D(11),1)})]
+            def advance(_):
+                clock[0] = end
+            with patch.object(p, 'Feed', return_value=feed), patch.object(p,'now',side_effect=lambda:clock[0]), patch.object(
+                    p,'read_signal',side_effect=[-1,-1,1]) as read, patch.object(
+                    p.time,'time',return_value=end.timestamp()), patch.object(p.time,'sleep',advance):
+                p.step(start-timedelta(seconds=5))
+                self.assertEqual(read.call_count,2)
+            row=json.loads((self.dir/f'{start.date()}.json').read_text('utf8'))
+            self.assertEqual((row['bucket'],row['status'],row['pnl']), (name,'closed','-450'))
+            self.assertEqual(row['exited'],end.isoformat())
+            self.assertEqual(row['entered'],start.isoformat())
+            self.assertEqual(row['reason'],'中午定時')
+        self.assertEqual(json.loads((self.dir/'performance-v2.json').read_text()), p.refresh_stats())
+        for stat in p.refresh_stats().values():
+            self.assertEqual(stat['closed'],1)
 
-    def test_stop(self):
-        state=self.replay(1,T+timedelta(minutes=2))
-        self.assertEqual(state['pnl'],'-450')
-        self.assertEqual(state['status'],'closed')
-        self.assertIn('H3',state['reason'])
+    def test_unpriced_at_cutoff_no_invented_fill(self):
+        feed = Mock(expiry=DAY)
+        feed.connect.return_value = {'C':D(40100)}
+        feed.snapshot_local.side_effect = [
+            ((TS,D(40000)),{'C':(TS,D(18),D(20),1)}),
+            (None,{'C':(TS,D(18),D(20),1)})]
+        clock = [T]
+        def advance(_):
+            clock[0] = T.replace(hour=12) if clock[0] == T else T.replace(hour=13,minute=30)
+        with patch.object(p, 'now', side_effect=lambda:clock[0]), patch.object(
+                p, 'read_signal', return_value=1), patch.object(p.time,'sleep',advance), patch.object(
+                p.time,'time',side_effect=lambda:clock[0].timestamp()):
+            p.run_day(DAY,1,feed)
+        row = json.loads((self.dir/f'{DAY}.json').read_text('utf8'))
+        self.assertEqual((row['status'],row['long_qty']), ('unpriced',1))
+        self.assertNotIn('pnl',row)
+        self.assertEqual(p.refresh_stats()['D0']['unresolved'],1)
 
-    def test_noon(self):
-        state=self.replay(-1,T.replace(hour=12,second=0))
-        self.assertEqual(state['reason'],'中午定時')
+    def test_stats_ignore_legacy_and_count_unpriced_separately(self):
+        row = dict(version=2, entered='test', bucket='D1', status='closed', long_qty=0)
+        rows = [dict(row,pnl=x) for x in ('100','-25','0')]
+        rows.extend([dict(row,status='unpriced'),dict(status='closed',pnl='1000')])
+        stat = p.summarize(rows)['D1']
+        self.assertEqual((stat['closed'],stat['unresolved'],stat['flat']), (3,1,1))
+        self.assertEqual((stat['pf'],stat['expectancy'],stat['win_pct']), ('4.00','25.00','33.33'))
 
     def test_no_live_path(self):
         src=Path(p.__file__).read_text('utf8')
