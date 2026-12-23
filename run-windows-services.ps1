@@ -25,6 +25,16 @@ try {
     $startTimer.Stop()
     Write-Host ("Service startup: {0:n1}s" -f $startTimer.Elapsed.TotalSeconds) -ForegroundColor Cyan
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+    # Keep paper trading in its own Compose project and preserve any active session.
+    $paperDir = Join-Path $PSScriptRoot 'backend-futures-py\h3-op-lottery'
+    $paperEnv = Join-Path $PSScriptRoot 'backend-futures-py\.env'
+    $paperFile = Join-Path $paperDir 'compose.yaml'
+    Write-Host 'Starting H3 options paper trading (simulation only)...' -ForegroundColor Cyan
+    & docker compose -p h3-op-lottery --env-file $paperEnv -f $paperFile up -d --no-deps --no-build --pull never --no-recreate paper
+    if ($LASTEXITCODE -ne 0) {
+        throw 'H3 options paper startup failed. Other services were left running.'
+    }
     exit 0
 } catch {
     Write-Host $_.Exception.Message -ForegroundColor Red
