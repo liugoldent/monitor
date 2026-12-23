@@ -218,6 +218,42 @@ class PaperTests(unittest.TestCase):
             sdk.Shioaji.assert_not_called()
             self.assertFalse(list(self.dir.iterdir()))
 
+    def test_idle_once_after_entry(self):
+        with patch.object(p, 'read_signal', return_value=None), patch.object(p, 'Feed') as feed:
+            p.step(T-timedelta(seconds=1))
+            self.assertFalse(list(self.dir.iterdir()))
+            p.step(T)
+            p.step(T+timedelta(minutes=1))
+            feed.assert_not_called()
+        notice, = self.dir.glob('notify-*.json')
+        self.assertIn('開盤策略未觸發', json.loads(notice.read_text('utf8'))['content'])
+
+    def test_non_expiry_notice_window(self):
+        monday = T.replace(day=21)
+        with patch.object(p, 'read_signal') as read, patch.object(p, 'Feed') as feed:
+            p.step(T.replace(day=19))
+            p.step(monday.replace(minute=5, second=0))
+            self.assertFalse(list(self.dir.iterdir()))
+            p.step(monday)
+            p.step(monday+timedelta(seconds=1))
+            read.assert_not_called()
+            feed.assert_not_called()
+        notice, = self.dir.glob('notify-*.json')
+        self.assertIn('非臺指選擇權結算日', notice.read_text('utf8'))
+
+    def test_idle_preserves_existing_status(self):
+        with patch.object(p, 'notify') as notice, patch.object(p, 'read_signal') as read:
+            for status in ('cancelled', 'watch', 'open', 'closed', 'skip'):
+                p.record(DAY, dict(status=status))
+                p.step(T)
+            notice.assert_not_called()
+            read.assert_not_called()
+
+    def test_idle_unhealthy_signal(self):
+        with patch.object(p, 'read_signal', side_effect=ValueError), patch.object(p, 'notify') as notice:
+            p.step(T)
+            self.assertIn('無法確認', notice.call_args.args[1])
+
     def test_expiries_include_shifted_days(self):
         with patch.object(p,'read_signal',return_value=-1), patch.object(p,'Feed') as feed:
             feed.return_value.connect.return_value = {}

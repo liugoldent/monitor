@@ -16,6 +16,8 @@ STATE = Path('/state')
 SIGNALS = Path('/signals')
 MAX_SUBSCRIPTIONS = 49  # lifetime attempts, including the TMF reference
 MAX_BOOKS = MAX_SUBSCRIPTIONS - 1
+NOTICE_END = 9*3600 + 5*60
+CALENDAR_YEARS = {d.year for d in EXPIRIES}
 
 
 def now():
@@ -240,10 +242,35 @@ def run_day(day, side, feed):
         time.sleep(.25)
 
 
+def report_idle(day):
+    if day.year not in CALENDAR_YEARS:
+        reason = '結算日曆尚未涵蓋今年，無法確認結算日'
+    elif day not in EXPIRIES:
+        reason = '今日非臺指選擇權結算日'
+    else:
+        try:
+            side = read_signal()
+        except (OSError, ValueError, KeyError, TypeError):
+            reason = 'H3 資料異常，無法確認開盤訊號'
+        else:
+            if side is None:
+                reason = '今日為結算日，H3 開盤策略未觸發'
+            elif side == 0:
+                reason = 'H3 開盤後已反向或轉平'
+            else:
+                reason = '有 H3 開盤訊號，但已錯過進場時間'
+    record(day, dict(status='idle', reason=reason), f'OP-Lottery 今日未進場。{reason}。')
+
+
 def step(stamp):
     day = stamp.date()
     path = STATE/f'{day}.json'
-    if day not in EXPIRIES or not 31680 <= seconds(stamp) < ENTRY or path.exists():
+    clock = seconds(stamp)
+    if ENTRY <= clock < NOTICE_END:
+        if day.weekday() < 5 and not path.exists():
+            report_idle(day)
+        return
+    if day not in EXPIRIES or not 31680 <= clock < ENTRY or path.exists():
         return
     side = read_signal()
     if not side:
