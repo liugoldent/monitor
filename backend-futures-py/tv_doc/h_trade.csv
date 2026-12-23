@@ -1834,3 +1834,5 @@ timestamp,action,side,price,pnl,quantity
 2026-12-18 08:47:00,enter,bear,39557,,1
 2026-12-18 15:02:00,exiting,bear,38730,8270,1
 2026-12-18 15:02:00,enter,bull,38730,,1
+2026-12-22 12:04:00,exiting,bull,39175,4450,1
+2026-12-22 12:04:00,enter,bear,39175,,1
