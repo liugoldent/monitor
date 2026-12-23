@@ -137,6 +137,7 @@ def run_session(store, notify, poll, journals):
         broker.reconnect_for_signal = lambda: reconnect_broker(
             broker, account.close, lambda: account.initialize()[0])
         symbol = ledger_symbol(store, account.shared.tmf_contract_code(api))
+        broker.contract_code = symbol
         if not positions_initialized(store):
             legacy = ProtectionEngine(store, broker, symbol, notify)
             rollover = ProtectionRollover(legacy, RUNTIME, follow_external_rollover=True)

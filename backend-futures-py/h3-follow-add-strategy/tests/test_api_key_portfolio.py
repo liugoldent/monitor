@@ -11,9 +11,11 @@ sys.path[:0] = [str(BASE), str(BASE.parent), str(BASE.parent / 'h3-common')]
 
 import test_configured_unit as fixture
 sys.path.insert(0, str(BASE.parent / 'h3-profit-protection-strategy'))
+import protection_monitor
 from protection_monitor import AccountTwoEngine, signal_sources
 from order_units import api_key2_units
 from h_core import Store, TradingError
+from h3_signal_retry import handle_signal
 from h_signal import parse_h2_signal
 from monitor_and_trade import watch, signal_sources as primary_sources
 from order_units import api_key_units
@@ -106,6 +108,70 @@ class PortfolioTests(unittest.TestCase):
         self.addCleanup(api_key2_units.cache_clear)
         self.broker.unit = api_key2_units().h3
         return AccountTwoEngine(self.store, self.broker, 'TMFK6')
+
+    def test_account_two_session_uses_ledger_contract_after_manual_reversal(self):
+        engine = self.account_two(1, 0)
+        engine.on_signal(self.event('1', 1))
+        self.broker.actual = -1
+        self.broker.orders.clear()
+        self.broker.contract_code = None
+        with patch.object(protection_monitor, 'account') as account, \
+                patch.object(protection_monitor, 'check_legacy'), \
+                patch.object(protection_monitor, 'AutomaticRollover', return_value=None), \
+                patch.object(protection_monitor, 'AccountTwoBroker', return_value=self.broker), \
+                patch.object(protection_monitor, 'watch') as watch:
+            account.initialize.return_value = MagicMock(), MagicMock()
+            account.shared.tmf_contract_code.return_value = 'TMFL6'
+            protection_monitor.run_session(self.store, MagicMock(), 2, ())
+        restarted = watch.call_args.args[0]
+        self.assertEqual(restarted.broker.contract_code, 'TMFK6')
+        self.assertEqual(self.broker.orders, [])
+        restarted.on_signal(self.event('2', 1))
+        self.assertEqual(self.broker.orders, [('net', 2, 1)])
+
+    def test_account_two_live_path_from_short_with_both_legs_enabled(self):
+        engine = self.account_two(1, 1)
+        engine.on_signal(self.event('50', -1))
+        api = MagicMock()
+        api.list_trades.return_value = []
+        with patch.object(protection_monitor, 'account') as account, \
+                patch.object(protection_monitor, 'check_legacy'), \
+                patch.object(protection_monitor, 'RECORDS', self.path.parent), \
+                patch.object(protection_monitor, 'AutomaticRollover', return_value=None), \
+                patch.object(protection_monitor, 'watch') as watch:
+            account.initialize.return_value = api, MagicMock()
+            account.shared.tmf_contract_code.return_value = 'TMFL6'
+            protection_monitor.run_session(self.store, MagicMock(), 2, ())
+        restarted = watch.call_args.args[0]
+        actual = -1
+
+        def fill(target, **kwargs):
+            nonlocal actual
+            self.assertEqual(kwargs['contract_code'], 'TMFK6')
+            self.assertEqual(kwargs['expected_previous'], actual)
+            kwargs['before_order']()
+            qty = abs(target - actual)
+            result = MagicMock(confirmed=True, previous_position=actual, actual_position=target,
+                               side='buy' if target > actual else 'sell', quantity=qty)
+            result.trade = {'status': {'deal_quantity': qty}}
+            actual = target
+            return result
+
+        with patch.object(shared, '_refresh_status'), \
+                patch.object(restarted.broker, 'position', side_effect=lambda: actual), \
+                patch.object(shared, 'execute_target_position', side_effect=fill) as submit, \
+                patch('broker.entry_record', return_value={'fill_status': 'unknown'}):
+            self.assertFalse(handle_signal(restarted, self.event('50', -1)))
+            self.assertTrue(handle_signal(restarted, self.event('51', -1)))
+            submit.assert_not_called()
+            for event, target in [(telegram(-1), -2), (self.event('52', 1), 0),
+                                  (telegram(1, 2), 2), (self.event('53', 0), 1)]:
+                self.assertTrue(handle_signal(restarted, event))
+                self.assertEqual(actual, target)
+                self.assertEqual(restarted.strategy_positions().net, target)
+                self.assertIsNone(self.store.pending())
+            self.assertEqual(submit.call_count, 4)
+            self.assertEqual(api.list_trades.call_count, 5)
 
     def test_account_two_independent_net_and_reverse(self):
         engine = self.account_two(2, 3)
