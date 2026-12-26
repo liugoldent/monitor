@@ -18,6 +18,7 @@ from api_key3_history import MarketPrices, TAIPEI, local_trade_events, tradingvi
 from api_key3_peer_fills import peer_fill_quote
 from api_key3_replay import RoutedHistory, SnapshotUnavailable, active_h2, active_h3, replay_trades
 from api_key3_strategy import ConditionalPortfolio
+from api_key3_reports import TradeReports
 from api_key3_yahoo import yahoo_quote
 from auto_rollover import AutomaticRollover, ROLLOVER_PHASES
 from broker import PyramidBroker
@@ -263,6 +264,11 @@ def show_history(curves):
 
 
 def watch(engine, journals, poll):
+    l500 = None
+    if api_key3_units().l500:
+        from api_key3_l500 import L500Feed
+        l500 = L500Feed(BACKEND / 'tv_doc/l500_trade.csv', engine.store.db)
+        engine.l500_notice = l500.notice
     last_failed_quote = None
     while True:
         wait_for_checks()
@@ -286,7 +292,31 @@ def watch(engine, journals, poll):
                 except RolloverPause:
                     break
                 journal.offset = next_offset
+            if l500:
+                try:
+                    l500.poll(engine)
+                except RolloverPause:
+                    pass
+        engine.reports.poll()
         time.sleep(poll)
+
+
+def startup_notice(units, held, targets, actual):
+    lines = [
+        '【API_KEY3】條件跟單已啟動',
+        f'H2 加碼 {units.h2}口，帳本 {held.h2:+d}口',
+        f'H3 加碼 {units.h3}口，帳本 {held.h3:+d}口',
+        f'L500 跟單 {units.l500}口，帳本 {held.l500:+d}口',
+        f'H2／H3 歷史重算目標 {targets.net:+d}口',
+    ]
+    total = f'三策略帳本淨合計 {held.net:+d}口'
+    if actual is None:
+        lines.append(f'{total}｜換月原委託待核對')
+    else:
+        difference = actual - held.net
+        status = f'⚠️ 券商減帳本 {difference:+d}口' if difference else '✅ 一致'
+        lines.append(f'{total}｜券商 {actual:+d}口｜{status}')
+    return '\n'.join(lines)
 
 
 def run_session(store, notify, config, history, started_at, journals, poll):
@@ -310,6 +340,8 @@ def run_session(store, notify, config, history, started_at, journals, poll):
         broker.contract_code = symbol
         engine = ConditionalPortfolio(store, broker, symbol, notify, started_at=started_at,
                                       history=history, live_quote=broker.signal_quote)
+        engine.reports = TradeReports(store.db, RECORDS)
+        engine.reports.refresh()
         broker.rollover = AutomaticRollover(engine, RUNTIME)
         actual = None if rollover_pending else broker.startup_position()
         if not rollover_pending:
@@ -317,8 +349,7 @@ def run_session(store, notify, config, history, started_at, journals, poll):
             broker.subscribe_signal_quotes()
         show_history(curves)
         print(f'歷史重算目標｜H2 {targets.h2:+d}口｜H3 {targets.h3:+d}口｜合計 {targets.net:+d}口', flush=True)
-        inventory = '換月原委託待核對' if actual is None else f'券商 {actual:+d}口'
-        notify(f'【API_KEY3】已啟動 H2／H3 條件跟單｜歷史重算目標 {targets.net:+d}口｜{inventory}')
+        notify(startup_notice(api_key3_units(), engine.strategy_positions(), targets, actual))
         watch(engine, journals, poll)
     finally:
         logout(broker.api if 'broker' in locals() else api)
@@ -352,11 +383,19 @@ def main(argv=None):
     history = RoutedHistory(seed, SOURCE_H2, SOURCE_H3, market)
     ledger = RUNTIME / 'api_key3.sqlite'
     if args.check_config:
+        def check_l500(db=None):
+            if units.l500:
+                from api_key3_l500 import read_target
+                _, direction, stats = read_target(BACKEND / 'tv_doc/l500_trade.csv', db)
+                print(f'L500 跟單 {units.l500} 口｜目標 {direction * units.l500:+d} 口｜{stats.summary()}')
+
         if ledger.is_file():
             with closing(sqlite3.connect(ledger.resolve().as_uri() + '?mode=ro', uri=True)) as db:
+                check_l500(db)
                 history.attach_quote_ledger(db)
                 curves, targets = history.replay()
         else:
+            check_l500()
             curves, targets = history.replay()
         show_history(curves)
         print(f'歷史重算目標｜H2 {targets.h2:+d}口｜H3 {targets.h3:+d}口｜合計 {targets.net:+d}口')

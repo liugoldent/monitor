@@ -194,6 +194,8 @@ class PyramidBroker(ShioajiRecoveryBroker):
                 or result.actual_position != target):
             raise TradingError('未確認完整成交與一致庫存，保留 guard')
         entry = entry_record(result, payload['trigger'], now_local().isoformat())
+        if payload.get('api_key3_signal'):
+            self.confirmed_entry = entry
         if entry['fill_status'] == 'complete':
             self.confirmed_price = average_fill(entry)
         if phase in {'entry', 'add'}:

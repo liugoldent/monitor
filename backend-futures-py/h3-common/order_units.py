@@ -15,6 +15,7 @@ def _unit(name, *, minimum=1, default='1'):
 class Units:
     h2: int
     h3: int
+    l500: int = 0
 
     def signal_sources(self, h3_path, h2_path):
         return [(path, route) for path, route, size in (
@@ -38,4 +39,5 @@ def api_key2_units():
 
 @cache
 def api_key3_units():
-    return Units(_unit('API_KEY3_H2_UNIT'), _unit('API_KEY3_H3_UNIT'))
+    return Units(_unit('API_KEY3_H2_UNIT'), _unit('API_KEY3_H3_UNIT'),
+                 _unit('API_KEY3_L500_UNIT', minimum=0, default='0'))

@@ -291,7 +291,12 @@ class AutomaticRollover(ManualRollover):
             self.store.db.execute('INSERT OR REPLACE INTO shioaji_order_state VALUES (1,?)', (json.dumps(new_guard),))
             self.store.db.execute('DELETE FROM guard WHERE id=1')
             self.save_plan(updated)
-            self.audit('pyramid_auto_rollover_leg_confirmed', dict(payload=payload, evidence=resolved, entry=entry))
+            audit = dict(payload=payload, evidence=resolved, entry=entry)
+            if getattr(self.engine, 'account_label', None) == 'API_KEY3':
+                from api_key3_reports import fill_metadata
+                result = shared.OrderResult(previous, target, target, side, quantity, trade)
+                audit.update(fill_metadata(result, payload['trigger']))
+            self.audit('pyramid_auto_rollover_leg_confirmed', audit)
             if updated['stage'] == 'done':
                 self.audit('pyramid_auto_rollover_done', updated)
         self.broker.guard = new_guard

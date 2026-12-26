@@ -11,19 +11,23 @@ from order_units import api_key3_units
 class Positions:
     h3: int = 0
     h2: int = 0
+    l500: int = 0
 
     def validate(self):
+        if type(self.l500) is not int:
+            raise TradingError('L500 部位帳本無效')
         if type(self.h3) is not int or type(self.h2) is not int:
             raise TradingError('H3／H2 部位帳本無效')
         return self
 
     def valid_key3_size(self):
         units = api_key3_units()
-        return abs(self.h2) in (0, units.h2) and abs(self.h3) in (0, units.h3)
+        return (abs(self.h2) in (0, units.h2) and abs(self.h3) in (0, units.h3)
+                and abs(self.l500) in (0, units.l500))
 
     @property
     def net(self):
-        return self.h3 + self.h2
+        return self.h3 + self.h2 + self.l500
 
 
 def positions_initialized(store):
@@ -88,7 +92,16 @@ def net_transition(store, payload):
             raise ValueError()
         h2_unchanged = after.h2 == before.h2 or disabled == 'h2' or (api_key3 and after.h2 == 0)
         h3_unchanged = after.h3 == before.h3 or disabled == 'h3' or (api_key3 and after.h3 == 0)
-        if (source not in {'h3', 'h2'} or not isinstance(trigger, str)
+        if source == 'l500':
+            if (not api_key3 or (before.h2, before.h3) != (after.h2, after.h3)
+                    or previous != before.net or before.l500 == after.l500
+                    or payload['api_key3_signal']['direction'] != after.l500
+                    or payload['api_key3_signal']['before'] != payload['api_key3_signal']['after']):
+                raise ValueError()
+        elif before.l500 != after.l500 or (not api_key3 and before.l500):
+            raise ValueError()
+        if (source not in {'h3', 'h2', 'l500'} or not isinstance(trigger, str)
+                or trigger.startswith('l500:') != (source == 'l500')
                 or trigger.startswith(('h2-tg:', 'h2-dual:')) != (source == 'h2')
                 or (source == 'h3' and not h2_unchanged)
                 or (source == 'h2' and not h3_unchanged)

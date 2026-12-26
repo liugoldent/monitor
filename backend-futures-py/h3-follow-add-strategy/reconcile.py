@@ -168,9 +168,12 @@ def reconcile_filled_order(store, api, backup_path, records, *, allow_rejected=F
                          (code, json.dumps(asdict(state))))
         store.db.execute('UPDATE shioaji_order_state SET payload=? WHERE id=1', (json.dumps(new_guard),))
         store.db.execute('DELETE FROM guard WHERE id=1')
+        audit = dict(pending=payload, evidence=resolved, contract=code, entry=entry)
+        if payload.get('api_key3_signal'):
+            from api_key3_reports import fill_metadata
+            audit.update(fill_metadata(result, payload['trigger']))
         store.db.execute('INSERT INTO audit(at,event,detail) VALUES (?,?,?)',
-            (datetime.now(timezone.utc).isoformat(), 'pyramid_order_reconciled',
-             json.dumps(dict(pending=payload, evidence=resolved, contract=code, entry=entry))))
+            (datetime.now(timezone.utc).isoformat(), 'pyramid_order_reconciled', json.dumps(audit)))
     if entry is not None:
         append_entry(Path(records) / 'entries.csv', entry)
     return dict(contract=code, actual=target, trade_id=pending['trade_id'],

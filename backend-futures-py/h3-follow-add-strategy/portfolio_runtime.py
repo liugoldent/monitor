@@ -166,9 +166,14 @@ class PortfolioEngine(MddEngine):
                 self.save(self.state_type(expected=target, round_key=key))
             if target != previous:
                 self.store.db.execute('DELETE FROM guard WHERE id=1')
+            audit = dict(payload, broker_fill_price=self.broker.confirmed_price if target != previous else None)
+            if api_key3_signal is not None:
+                audit['contract'] = self.symbol
+                entry = getattr(self.broker, 'confirmed_entry', None)
+                if target != previous and isinstance(entry, dict) and entry.get('trigger') == key:
+                    audit.update(trade_id=entry['trade_id'], last_fill_at=entry['last_fill_time'])
             self.store.db.execute('INSERT INTO audit(at,event,detail) VALUES (?,?,?)',
-                (datetime.now(timezone.utc).isoformat(), 'api_key_net_confirmed', json.dumps(dict(
-                    payload, broker_fill_price=(self.broker.confirmed_price if target != previous else None)))))
+                (datetime.now(timezone.utc).isoformat(), 'api_key_net_confirmed', json.dumps(audit)))
         self.notify_net(payload, note)
 
     def notify_net(self, payload, note):

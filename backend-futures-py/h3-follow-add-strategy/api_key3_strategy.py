@@ -1,12 +1,14 @@
 """API_KEY3 conditional H2/H3 targets on one verified Shioaji net position."""
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from datetime import datetime, timezone
+from decimal import Decimal
 import json
 
 from api_key3_history import Curve, PreviousBarPending
+from api_key3_reports import position
 from api_key3_replay import active_h2, active_h3, h2_signal, reported_time
 from h3_signal_retry import signal_step
-from net_positions import Positions, commit_api_key3_signal, save_positions
+from net_positions import commit_api_key3_signal, save_positions
 from portfolio_runtime import PortfolioEngine
 from runtime import Engine, LedgerError, RolloverPause, signal
 
@@ -15,6 +17,8 @@ class ConditionalPortfolio(PortfolioEngine):
     account_label = 'API_KEY3'
     strategy_label = 'H2／H3 回前高條件跟單'
     reconcile_signal_inventory = True
+    l500_notice = None
+    reports = None
 
     def __init__(self, *args, history, started_at, live_quote=None, **kwargs):
         super().__init__(*args, **kwargs)
@@ -34,7 +38,7 @@ class ConditionalPortfolio(PortfolioEngine):
     def strategy_positions(self):
         positions = super().strategy_positions()
         if not positions.valid_key3_size():
-            raise LedgerError('API_KEY3 帳本口數與 H2／H3 設定不符，請核對原設定與持倉')
+            raise LedgerError('API_KEY3 帳本口數與 H2／H3／L500 設定不符，請核對原設定與持倉')
         return positions
 
     def notify_net(self, payload, note):
@@ -52,10 +56,49 @@ class ConditionalPortfolio(PortfolioEngine):
 
         source = payload['strategy']
         before, after = payload['positions_before'], payload['positions_after']
-        lines = [f'【API_KEY3｜{source.upper()} 訊號】', '']
-        for leg, curve in (('h2', h2), ('h3', h3)):
+        trades = self.reports.refresh(payload['trigger']) if self.reports else []
+        old, new = before.get(source, 0), after.get(source, 0)
+        action = '維持' if old == new else '平倉' if not new else (
+            ('反手' if old else '') + ('做多' if new > 0 else '做空'))
+        lines = [f'【API_KEY3｜{source.upper()} {action}】', '', '**各策略持倉**']
+        for name in ('h2', 'h3', 'l500'):
+            start, end = before.get(name, 0), after.get(name, 0)
+            icon = '🟢' if end > 0 else '🔴' if end < 0 else '⚪'
+            change = f'{position(start)} → ' if start != end else ''
+            lines.append(f'{icon} {name.upper()}：{change}{position(end)}')
+        target = payload['target']
+        delta = target - payload['previous']
+        lines.extend(('', '**本次委託**', f"券商庫存：{position(payload['previous'])} → {position(target)}"))
+        if delta:
+            lines.append(f'實際下單：{"買進" if delta > 0 else "賣出"} {abs(delta)} 口')
+            fill = self.broker.confirmed_price
+            lines.append(f'成交均價：{Decimal(str(fill)).normalize():,f}' if fill else '成交均價：明細暫缺')
+            lines.append('成交狀態：✅ 已確認')
+        else:
+            lines.append('庫存已符合目標，本次未下單')
+        for row in trades:
+            if row['action'] != 'exit':
+                continue
+            pnl = row['gross_pnl_twd']
+            estimate = 'signal_quote' in (row['entry_source'], row['price_source'])
+            label = '估算毛損益' if estimate else '平倉毛損益'
+            amount = f'{pnl.normalize():+,f} 元' if pnl is not None else '資料不足，待核對'
+            lines.append(f"{row['strategy']} {label}：{amount}")
+        if self.reports and self.reports.retry_at:
+            lines.append('⚠️ 策略報表更新失敗，稍後自動重試')
+        lines.extend(('', '**跟單狀態**'))
+        notice = note if source == 'l500' else (self.l500_notice() if self.l500_notice else None)
+        if notice:
+            reasons['l500'] = f'目前連輸 {notice.losses} 筆'
+            if notice.warning:
+                reasons['l500'] += f'，{notice.warning}'
+            elif notice.following:
+                reasons['l500'] += '，尚未回到前高'
+            elif not before.get('l500'):
+                reasons['l500'] += '，跟單條件未啟動'
+        for leg, curve in (('h2', h2), ('h3', h3), ('l500', notice)):
             reason = reasons.get(leg)
-            previous, target = before[leg], after[leg]
+            previous, target = before.get(leg, 0), after.get(leg, 0)
             if target:
                 direction = '多' if target > 0 else '空'
                 if previous == target:
@@ -64,7 +107,17 @@ class ConditionalPortfolio(PortfolioEngine):
                     action = f'收到翻{direction}訊號後轉為'
                 else:
                     action = '跟單'
-                details = f'{reason}，{action}{direction} {abs(target)} 口'
+                details = (f'{reason}，' if reason else '') + f'{action}{direction} {abs(target)} 口'
+            elif leg == 'l500':
+                if not notice:
+                    details = '資料暫缺' if self.l500_notice else '跟單已停用'
+                elif previous and not notice.warning:
+                    details = f'{reason}，已回到前高，跟單條件解除'
+                elif notice.following and not notice.warning:
+                    details = f'{reason}，等待下一次進場訊號'
+                else:
+                    details = reason
+                details += '，目標 0 口'
             elif leg == source and plan['direction'] == 0:
                 details = '收到平倉訊號，目標 0 口'
             elif previous:
@@ -73,14 +126,11 @@ class ConditionalPortfolio(PortfolioEngine):
                 details = f'{reason}，等待下一次進場訊號，目標 0 口'
             else:
                 details = '跟單條件未啟動，目標 0 口'
-            drawdown = f'{curve.drawdown.normalize():,f}'
-            lines.append(f'- **{leg.upper()}**：{details}。距前高 {drawdown} 點')
-
-        target = payload['target']
-        delta = target - payload['previous']
-        net = f'淨{"多" if target > 0 else "空"} {abs(target)} 口' if target else '淨部位 0 口'
-        order = f'本次{"買進" if delta > 0 else "賣出"} {abs(delta)} 口' if delta else '本次未下單'
-        lines.extend(('', f'**總計**：{net}，{order}。'))
+            if leg == 'l500':
+                distance = f'距前高 {notice.drawdown:,} 點' if notice else '回撤資料暫無'
+            else:
+                distance = f'距前高 {curve.drawdown.normalize():,f} 點'
+            lines.append(f'- **{leg.upper()}**：{details}。{distance}')
         self.notify('\n'.join(lines))
 
     def curves(self):
@@ -165,6 +215,8 @@ class ConditionalPortfolio(PortfolioEngine):
         if replayed is None:
             return False
         curves, before, after = replayed
+        before = replace(before, l500=stored.l500)
+        after = replace(after, l500=stored.l500)
         plan = {
             'before': {name: asdict(curve) for name, curve in prior.items()},
             'after': {name: asdict(curve) for name, curve in curves.items()},
@@ -179,7 +231,7 @@ class ConditionalPortfolio(PortfolioEngine):
                         or self.strategy_positions() != stored or self.state().expected != stored.net):
                     raise LedgerError('API_KEY3 回溯期間策略帳本或委託已變動')
                 commit_api_key3_signal(self.store, {'trigger': key, 'api_key3_signal': plan})
-                retained = Positions(h2=stored.h2 if after.h2 == stored.h2 else 0,
+                retained = replace(stored, h2=stored.h2 if after.h2 == stored.h2 else 0,
                                      h3=stored.h3 if after.h3 == stored.h3 else 0)
                 if retained != stored:
                     save_positions(self.store, retained)
@@ -190,20 +242,41 @@ class ConditionalPortfolio(PortfolioEngine):
             if parser(event, now=now) is None:
                 raise RolloverPause('交易訊號已過 30 秒，重新以歷史訊號處理')
 
+        return self.execute_target(source, stored, before, after, key, plan, preflight)
+
+    def follow_l500(self, key, target, at, preflight, note):
+        stored = self.strategy_positions()
+        if stored.l500 == target or self.store.db.execute(
+                'SELECT 1 FROM signals WHERE id=?', (key,)).fetchone():
+            return False
+        curves = {name: asdict(c) for name, c in self.curves().items()}
+        plan = dict(before=curves, after=curves, direction=target, at=at)
+        return self.execute_target('l500', stored, stored, replace(stored, l500=target),
+                                   key, plan, preflight, note)
+
+    def execute_target(self, source, stored, before, after, key, plan, preflight, note=''):
         preflight()
         self.broker.check_rollover()
         actual = signal_step(self.broker, 'initial_inventory', self.broker.startup_position)
         if type(actual) is not int:
             raise LedgerError('API_KEY3 實際庫存無效')
+        if source == 'l500' and actual != stored.net:
+            self.notify('【API_KEY3】L500 未下單，券商庫存與帳本不符，請核對')
+            return False
         if actual != after.net:
-            signal_step(self.broker, 'cancel_working_orders',
-                        lambda: self.broker.cancel_working_orders(key, preflight))
+            # L500 must never cancel another strategy's working orders.
+            if source != 'l500':
+                signal_step(self.broker, 'cancel_working_orders',
+                            lambda: self.broker.cancel_working_orders(key, preflight))
             actual = signal_step(self.broker, 'net_inventory',
                                  lambda: Engine.validate_position(self, require_match=False))
         preflight()
+        if source == 'l500' and (actual != stored.net or self.state().expected != stored.net):
+            self.notify('【API_KEY3】L500 未下單，核對期間庫存或帳本不符')
+            return False
         self.project_history(stored, before, key)
         try:
-            self.adjust_net(source, before, after, key, preflight,
+            self.adjust_net(source, before, after, key, preflight, note,
                             actual_before=actual, api_key3_signal=plan)
         except RolloverPause:
             raise
