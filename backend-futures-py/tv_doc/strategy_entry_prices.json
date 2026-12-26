@@ -106,6 +106,34 @@
       "entry_price": 38998,
       "exit_price": 38998
     },
+    "h2-dual:25": {
+      "signal_at": "2026-12-23 09:34:03",
+      "trade_at": "2026-12-23 09:34:00",
+      "side": "bear",
+      "entry_price": 38192,
+      "exit_price": 38192
+    },
+    "h2-dual:26": {
+      "signal_at": "2026-12-24 04:58:46",
+      "trade_at": "2026-12-24 04:58:00",
+      "side": "bull",
+      "entry_price": 38199,
+      "exit_price": 38199
+    },
+    "h2-dual:27": {
+      "signal_at": "2026-12-24 09:07:02",
+      "trade_at": "2026-12-24 09:07:00",
+      "side": "bear",
+      "entry_price": 37874,
+      "exit_price": 37874
+    },
+    "h2-dual:28": {
+      "signal_at": "2026-12-24 10:49:01",
+      "trade_at": "2026-12-24 10:49:00",
+      "side": "bull",
+      "entry_price": 38367,
+      "exit_price": 38367
+    },
     "h3-dual:36": {
       "signal_at": "2026-12-08 15:01:15",
       "trade_at": "2026-12-08 15:02:00",
