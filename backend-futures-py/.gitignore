@@ -1,6 +1,7 @@
 .env
 .env.*
 !h3-shane-use/.env.example
+!h3-294-use/.env.example
 venv/
 .venv/
 __pycache__/

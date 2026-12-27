@@ -18,6 +18,7 @@ $services = @(
     'h3-flatten-reentry-strategy',
     'h3-profit-protection-strategy',
     'h3-shane-use',
+    'h3-294-use',
     'h3-adam-use'
 )
 function Get-RootEnvValue([string]$Name) {
@@ -182,7 +183,7 @@ try {
             }
         }
     }
-    $composeArgs = @('compose', '--profile', 'h3-protection', '--profile', 'h3-shane', '--profile', 'h3-adam',
+    $composeArgs = @('compose', '--profile', 'h3-protection', '--profile', 'h3-shane', '--profile', 'h3-294', '--profile', 'h3-adam',
         '--progress', 'plain', 'up', '--detach', '--no-build')
     $composeArgs += $services
     & docker @composeArgs
@@ -216,6 +217,7 @@ $logWindows = @(
     @{ Title = 'H3 Follow Add LIVE - API KEY'; Service = 'h3-flatten-reentry-strategy' },
     @{ Title = 'H3 Follow - API KEY2'; Service = 'h3-profit-protection-strategy' },
     @{ Title = 'H3 Shane - see log for broker mode'; Service = 'h3-shane-use' },
+    @{ Title = 'H3 294 - see log for broker mode'; Service = 'h3-294-use' },
     @{ Title = 'H3 Adam - see log for broker mode'; Service = 'h3-adam-use' },
     @{ Title = 'H2 and H3 Follow LIVE - API_KEY3'; Service = 'api-key3-follow' }
 )

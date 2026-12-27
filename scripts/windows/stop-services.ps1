@@ -21,6 +21,7 @@ $services = @(
     'h3-flatten-reentry-strategy',
     'h3-profit-protection-strategy',
     'h3-shane-use',
+    'h3-294-use',
     'h3-adam-use',
     'api-key3-follow',
     'cloudflared'
@@ -35,7 +36,7 @@ try {
 } finally {
     Pop-Location
 }
-Write-Host 'Docker services stopped, including API_KEY, API_KEY2, API_KEY3, Shane, and Adam. Existing positions are unchanged.' -ForegroundColor Green
+Write-Host 'Docker services stopped, including API_KEY, API_KEY2, API_KEY3, Shane, 294, and Adam. Existing positions are unchanged.' -ForegroundColor Green
 if ($nativeErrors.Count) {
     throw ("Docker services stopped, but local service shutdown needs review: " + ($nativeErrors -join '; '))
 }
