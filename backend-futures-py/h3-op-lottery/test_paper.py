@@ -48,14 +48,45 @@ class PaperTests(unittest.TestCase):
     def test_expiry(self):
         def c(code,right,date):
             return NS(code=code,option_right=right,delivery_date=date)
-        opts=NS(TXX=[c('P','OptionRight.Put','2026/12/18'),c('C','Call',str(DAY))],
+        opts=dict(TXX=[c('P','OptionRight.Put','2026/12/18'),c('C','Call',str(DAY))],
                 TXO=[c('N','Put','2026/12/23')])
         for offset in (0, 1, 2):
             expiry, pool = candidates(opts,DAY-timedelta(days=offset),-1)
             self.assertEqual((expiry,list(pool)), (DAY,['P']))
         self.assertEqual(list(candidates(opts,DAY+timedelta(days=1),-1)[1]),['N'])
-        opts.TXX = [c('C','Call',str(DAY))]
+        opts['TXX'] = [c('C','Call',str(DAY))]
         self.assertEqual(candidates(opts,DAY,-1), (DAY, {}))
+
+    def test_missing_weeklies_do_not_hide_nearest(self):
+        class Options(dict):
+            def __getattr__(self, name):
+                raise ValueError(f'unlisted group {name}')
+
+        day = DAY.replace(day=28)
+        opts = Options(TXO=[NS(code='M', delivery_date='2027/01/20', option_right='Call')],
+                       TX1=[], TX5=[NS(code='W', delivery_date='2026/12/30', option_right='Call')])
+        expiry, pool = candidates(opts, day, 1)
+        self.assertEqual((expiry, list(pool)), (day.replace(day=30), ['W']))
+        self.assertEqual(candidates(Options(), day, 1), (None, {}))
+
+    def test_real_lookup_error_is_logged_and_stops_day(self):
+        class Options:
+            def get(self, group):
+                if group == 'TX2':
+                    raise ValueError('backend failure private-test-key')
+
+        with patch.object(p,'read_signal',return_value=1), patch.object(p,'Feed') as feed, \
+                patch.dict('os.environ', SECRET_KEY3='private-test-key'), patch('builtins.print'):
+            feed.return_value.connect.side_effect = lambda day, side: candidates(Options(), day, side)
+            p.step(T-timedelta(seconds=5))
+            p.step(T-timedelta(seconds=4))
+            feed.return_value.connect.assert_called_once()
+        entry = json.loads((self.dir/'errors.jsonl').read_text('utf8'))
+        for part in ('Traceback', 'Options group=TX2', 'ValueError: backend failure', 'listed_contracts'):
+            self.assertIn(part, entry['traceback'])
+        self.assertNotIn('private-test-key', entry['traceback'])
+        state = json.loads((self.dir/f'{DAY}.json').read_text('utf8'))
+        self.assertEqual((state['status'], state['error']), ('interrupted', 'ValueError'))
 
     def test_nearest_eligible_otm(self):
         for side in (1, -1):
@@ -165,8 +196,8 @@ class PaperTests(unittest.TestCase):
         opts=[NS(code=name+str(i),strike_price=40000+sign*(100+i*50),delivery_date=str(DAY),
                  option_right='OptionRight.'+name) for i in range(count)
               for sign,name in [(1,'Call'),(-1,'Put')]]
-        api.Contracts.Options=NS(TXX=opts)
-        api.Contracts.Futures.TMF.TMFR1=NS(code='future')
+        api.contracts.options=dict(TXX=opts)
+        api.contracts.futures.TMF.TMFR1=NS(code='future')
         f=p.Feed()
         f.spot=(TS,D(40000))
         with patch.dict('sys.modules',shioaji=sdk), patch.dict('os.environ',

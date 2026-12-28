@@ -2,6 +2,7 @@
 import json
 import os
 import time
+import traceback
 from datetime import datetime
 from decimal import Decimal as D
 from pathlib import Path
@@ -23,6 +24,26 @@ CALENDAR_YEARS = {d.year for d in EXPIRIES}
 
 def now():
     return datetime.now(TZ)
+
+
+def log_error(stage, exc):
+    detail = ''.join(traceback.format_exception(exc))
+    for key in ('DISCORD_OP_LOTTERY_WEBHOOK_URL', 'SECRET_KEY3', 'API_KEY3'):
+        secret = os.environ.get(key)
+        if secret:
+            detail = detail.replace(secret, '[REDACTED]')
+            if key == 'DISCORD_OP_LOTTERY_WEBHOOK_URL':
+                # requests exceptions can contain only the relative webhook URL.
+                token = urlparse(secret).path.rstrip('/').split('/')[-1]
+                if token:
+                    detail = detail.replace(token, '[REDACTED]')
+    entry = dict(at=now().isoformat(), stage=stage, error=type(exc).__name__, traceback=detail)
+    print(entry['at'], stage, detail)
+    try:
+        with (STATE/'errors.jsonl').open('a', encoding='utf8') as f:
+            f.write(json.dumps(entry, ensure_ascii=False)+'\n')
+    except OSError as err:
+        print('errors.jsonl', type(err).__name__)
 
 
 def read_signal():
@@ -77,7 +98,7 @@ def record(day, state, text=None):
                     pct = f'{rate}%' if rate is not None else '—'
                     text += f"\n{name} 已平 {item['closed']} 筆，勝率 {pct}，累計 {item['pnl']} 元，待核對 {item['unresolved']} 筆"
         except (OSError, ValueError, KeyError, ArithmeticError) as exc:
-            print('performance', type(exc).__name__)
+            log_error('performance', exc)
     if text:
         notify(day, text)
 
@@ -101,7 +122,7 @@ def notify_worker(url):
                     print('Discord HTTP', response.status_code)
                     break
             except Exception as exc:
-                print('Discord', type(exc).__name__)
+                log_error('Discord', exc)
                 break
         time.sleep(5)
 
@@ -153,14 +174,14 @@ class Feed:
         # Leave a spare connection for the existing services.
         if not 1 <= self.api.usage().connections < 5:
             raise RuntimeError('shared connections full')
-        opt = self.api.Contracts.Options
+        opt = self.api.contracts.options
         self.expiry, contracts = candidates(opt, day, side)
         strikes = {k: D(str(c.strike_price)) for k,c in contracts.items()}
         if not strikes:
             return {}
         self.api.set_on_tick_fop_v1_callback(self.tick)
         self.api.set_on_bidask_fop_v1_callback(self.book)
-        self.add(self.api.Contracts.Futures.TMF.TMFR1, sj.QuoteType.Tick)
+        self.add(self.api.contracts.futures.TMF.TMFR1, sj.QuoteType.Tick)
         deadline = time.monotonic()+15
         while time.monotonic() < deadline:
             spot, _ = self.snapshot_local()
@@ -184,7 +205,7 @@ class Feed:
                 try:
                     self.api.unsubscribe(c, quote_type=kind, version=self.version)
                 except Exception as exc:
-                    print('unsubscribe', type(exc).__name__)
+                    log_error(f'unsubscribe {code}', exc)
                 del self.subs[code]
 
     def close(self):
@@ -261,7 +282,8 @@ def report_idle(day):
     else:
         try:
             side = read_signal()
-        except (OSError, ValueError, KeyError, TypeError):
+        except (OSError, ValueError, KeyError, TypeError) as exc:
+            log_error('idle signal', exc)
             reason = 'H3 資料異常，無法確認開盤訊號'
         else:
             if side is None:
@@ -295,6 +317,7 @@ def step(stamp):
     try:
         run_day(day,side,feed)
     except PositionError as exc:
+        log_error('position', exc)
         # Never replace a closed or conflicting ledger with stale in-memory state.
         try:
             with path.open('x', encoding='utf8') as f:
@@ -303,10 +326,11 @@ def step(stamp):
             pass
         notify(day, f'平倉保護：{exc}，未模擬賣出，請核對持倉。')
     except Exception as exc:
+        log_error('run_day', exc)
         prior = json.loads(path.read_text('utf8'))
         cause = '共用連線已滿' if str(exc)=='shared connections full' else type(exc).__name__
-        record(day,dict(prior,status='interrupted',previous=prior['status']),
-               f'行情或訊號中斷 {cause}，停止模擬，不重登。')
+        record(day,dict(prior,status='interrupted',previous=prior['status'],error=type(exc).__name__),
+               f'模擬中斷 {cause}，停止模擬，不重登。詳見 errors.jsonl。')
     finally:
         feed.close()
 
@@ -337,7 +361,7 @@ def main():
                 step(now())
             except Exception as exc:
                 if time.time()-last_error>60:
-                    print('loop',type(exc).__name__)
+                    log_error('loop', exc)
                     last_error=time.time()
             time.sleep(.5)
 

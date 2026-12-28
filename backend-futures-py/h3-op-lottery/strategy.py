@@ -49,15 +49,22 @@ def signal(path, now):
     return direction, latest
 
 
+def listed_contracts(options, group):
+    # Shioaji 1.7 ContractCategory supports get() for optional groups.
+    try:
+        contracts = options.get(group)
+        if contracts is not None:
+            yield from contracts
+    except Exception as exc:
+        exc.add_note(f'Options group={group}')
+        raise
+
+
 def candidates(options, day, side):
     nearest = None
     pool = {}
     for group in GROUPS:
-        try:
-            contracts = getattr(options, group)
-        except (KeyError, AttributeError):
-            continue
-        for c in contracts:
+        for c in listed_contracts(options, group):
             raw = str(c.delivery_date).replace('/', '').replace('-', '')
             if len(raw) != 8 or not raw.isdigit():
                 continue
