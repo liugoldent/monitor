@@ -6,12 +6,14 @@ $global:launcherTestCommands = [Collections.Generic.List[object]]::new()
 $global:launcherTestWindows = [Collections.Generic.List[object]]::new()
 $global:launcherTestFrontendActions = [Collections.Generic.List[string]]::new()
 $global:launcherTestFailKey3 = $false
+$global:launcherTestFailStop = ''
 function Assert-That($condition, $message) {
     if (-not $condition) { throw $message }
 }
 function global:docker {
     $global:launcherTestCommands.Add(@($args))
     $global:LASTEXITCODE = if ($global:launcherTestFailKey3 -and $args -contains 'up' -and $args -contains 'api-key3-follow') { 42 } else { 0 }
+    if ($args -contains 'stop' -and $args -contains $global:launcherTestFailStop) { $global:LASTEXITCODE = 43 }
 }
 function global:wt.exe {
     $global:launcherTestWindows.Add(@($args))
@@ -83,11 +85,25 @@ try {
     & (Join-Path $scriptsDir 'stop-services.ps1')
     Assert-That ($global:launcherTestFrontendActions -contains 'Stop') 'Frontend was not stopped.'
     $stops = @($global:launcherTestCommands | Where-Object { $_ -contains 'stop' })
-    Assert-That ($stops.Count -eq 1) 'Expected one Compose stop.'
+    Assert-That ($stops.Count -eq 2) 'Expected main and OP-Lottery Compose stops.'
+    $paperEnv = Join-Path $backendDir '.env'
+    $paperFile = Join-Path $backendDir 'h3-op-lottery\compose.yaml'
+    Assert-That (($stops[1] -join ' ') -eq "compose -p h3-op-lottery --env-file $paperEnv -f $paperFile stop paper") 'Wrong OP-Lottery stop command.'
     foreach ($service in (@('h3-signal-router', 'h2-signal-router', 'api-key3-follow') + $strategyServices)) {
         Assert-That ($stops[0] -contains $service) "Shutdown omitted $service"
     }
     Assert-That ($stops[0] -contains '*') 'Shutdown must include every profile.'
+
+    foreach ($target in @('h3-shane-use', 'paper')) {
+        $global:launcherTestFailStop = $target
+        $global:launcherTestCommands.Clear()
+        $reportedFailure = $false
+        try { & (Join-Path $scriptsDir 'stop-services.ps1') }
+        catch { $reportedFailure = $_.Exception.Message -like '*exit code: 43*' }
+        Assert-That $reportedFailure "Missing stop error for $target"
+        Assert-That (@($global:launcherTestCommands | Where-Object { $_ -contains 'stop' }).Count -eq 2) 'Both stops must be attempted.'
+    }
+    $global:launcherTestFailStop = ''
 
     # Native shutdown failures must never prevent the Docker stop attempt.
     Set-Content -LiteralPath (Join-Path $scriptsDir 'capital-h3-service.ps1') -Value 'throw "fake native stop failure"'
@@ -96,11 +112,11 @@ try {
     try { & (Join-Path $scriptsDir 'stop-services.ps1') }
     catch { $reportedFailure = $_.Exception.Message -like '*fake native stop failure*' }
     Assert-That $reportedFailure 'Native stop error must be reported.'
-    Assert-That (@($global:launcherTestCommands | Where-Object { $_ -contains 'stop' }).Count -eq 1) 'Native error prevented Docker shutdown.'
+    Assert-That (@($global:launcherTestCommands | Where-Object { $_ -contains 'stop' }).Count -eq 2) 'Native error prevented Docker shutdown.'
     Set-Content -LiteralPath (Join-Path $scriptsDir 'frontend-service.ps1') -Value 'throw "fake frontend stop failure"'
     $global:launcherTestCommands.Clear()
     try { & (Join-Path $scriptsDir 'stop-services.ps1') } catch { }
-    Assert-That (@($global:launcherTestCommands | Where-Object { $_ -contains 'stop' }).Count -eq 1) 'Frontend error prevented Docker shutdown.'
+    Assert-That (@($global:launcherTestCommands | Where-Object { $_ -contains 'stop' }).Count -eq 2) 'Frontend error prevented Docker shutdown.'
     Write-Host 'PASS: all six strategies start and stop, eleven log tabs open, and API_KEY3 failure leaves the other services running.'
 } finally {
     foreach ($name in @('docker', 'wt.exe', 'Start-Sleep', 'Start-Process', 'Get-Command')) {

@@ -30,13 +30,24 @@ $services = @(
 Push-Location $projectDir
 try {
     & docker compose --profile '*' stop @services
-    if ($LASTEXITCODE -ne 0) {
-        throw "docker compose stop failed with exit code: $LASTEXITCODE"
+    $mainExit = $LASTEXITCODE
+
+    # Paper trading runs in a separate Compose project. Keep its state volume.
+    $paperEnv = Join-Path $projectDir 'backend-futures-py\.env'
+    $paperFile = Join-Path $projectDir 'backend-futures-py\h3-op-lottery\compose.yaml'
+    & docker compose -p h3-op-lottery --env-file $paperEnv -f $paperFile stop paper
+    $errorsToReport = @()
+    if ($mainExit -ne 0) {
+        $errorsToReport += "docker compose stop failed with exit code: $mainExit"
     }
+    if ($LASTEXITCODE -ne 0) {
+        $errorsToReport += "H3 OP-Lottery stop failed with exit code: $LASTEXITCODE"
+    }
+    if ($errorsToReport.Count) { throw ($errorsToReport -join '; ') }
 } finally {
     Pop-Location
 }
-Write-Host 'Docker services stopped, including API_KEY, API_KEY2, API_KEY3, Shane, 294, and Adam. Existing positions are unchanged.' -ForegroundColor Green
+Write-Host 'Docker services stopped, including API_KEY, API_KEY2, API_KEY3, Shane, 294, Adam, and H3 OP-Lottery. Existing positions are unchanged.' -ForegroundColor Green
 if ($nativeErrors.Count) {
     throw ("Docker services stopped, but local service shutdown needs review: " + ($nativeErrors -join '; '))
 }
