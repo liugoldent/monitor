@@ -174,14 +174,15 @@ class Feed:
         # Leave a spare connection for the existing services.
         if not 1 <= self.api.usage().connections < 5:
             raise RuntimeError('shared connections full')
-        opt = self.api.contracts.options
-        self.expiry, contracts = candidates(opt, day, side)
+        # Lowercase api.contracts exposes query methods, not ContractCategory objects.
+        catalog = self.api.Contracts
+        self.expiry, contracts = candidates(catalog.Options, day, side)
         strikes = {k: D(str(c.strike_price)) for k,c in contracts.items()}
         if not strikes:
             return {}
         self.api.set_on_tick_fop_v1_callback(self.tick)
         self.api.set_on_bidask_fop_v1_callback(self.book)
-        self.add(self.api.contracts.futures.TMF.TMFR1, sj.QuoteType.Tick)
+        self.add(catalog.Futures.TMF.TMFR1, sj.QuoteType.Tick)
         deadline = time.monotonic()+15
         while time.monotonic() < deadline:
             spot, _ = self.snapshot_local()

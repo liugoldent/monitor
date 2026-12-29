@@ -196,8 +196,10 @@ class PaperTests(unittest.TestCase):
         opts=[NS(code=name+str(i),strike_price=40000+sign*(100+i*50),delivery_date=str(DAY),
                  option_right='OptionRight.'+name) for i in range(count)
               for sign,name in [(1,'Call'),(-1,'Put')]]
-        api.contracts.options=dict(TXX=opts)
-        api.contracts.futures.TMF.TMFR1=NS(code='future')
+        # Shioaji 1.7.7 exposes methods under contracts and categories under Contracts.
+        api.contracts=NS(options={}.get, futures={}.get)
+        api.Contracts=NS(Options=NS(get=dict(TXX=opts).get),
+                         Futures=NS(TMF=NS(TMFR1=NS(code='future'))))
         f=p.Feed()
         f.spot=(TS,D(40000))
         with patch.dict('sys.modules',shioaji=sdk), patch.dict('os.environ',
@@ -300,6 +302,22 @@ class PaperTests(unittest.TestCase):
                 p.step(stamp)
                 feed.return_value.connect.assert_called_with(stamp.date(),-1)
             self.assertEqual(feed.return_value.connect.call_count,4)
+
+    def test_interruption_blocks_only_that_day_after_restart(self):
+        stamp = datetime(2026,12,29,8,48,tzinfo=p.TZ)
+        path = self.dir/'2026-12-29.json'
+        prior = dict(status='interrupted', previous='reserved', error='AttributeError')
+        path.write_text(json.dumps(prior), encoding='utf8')
+        with patch.object(p,'read_signal',return_value=1) as read, patch.object(p,'Feed') as feed:
+            feed.return_value.connect.return_value = {}
+            p.step(stamp)
+            read.assert_not_called()
+            feed.assert_not_called()
+            tomorrow = stamp + timedelta(days=1)
+            p.step(tomorrow)
+            p.step(tomorrow + timedelta(seconds=1))
+            feed.return_value.connect.assert_called_once_with(tomorrow.date(),1)
+        self.assertEqual(json.loads(path.read_text('utf8')), prior)
 
     def test_paper_book(self):
         f=p.Feed()

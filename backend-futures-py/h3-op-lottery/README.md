@@ -17,7 +17,7 @@ docker compose -p h3-op-lottery --env-file ../.env -f compose.yaml stop paper
 
 ## 判斷規則
 
-選約時透過 Shioaji 的 `api.contracts.options.get()` 查詢各群組。未掛牌或空群組直接略過，查詢或讀取合約發生例外時停止當日模擬。容器日誌及持久卷的 `/state/errors.jsonl` 會保留時間、處理階段、例外類別和完整堆疊，並遮蔽設定中的 API 金鑰和 Discord webhook 網址。可用 `docker exec monitor-h3-op-lottery-paper tail -n 5 /state/errors.jsonl` 查看最近五筆。
+選約時透過 Shioaji 的 `api.Contracts.Options.get(group)` 查詢各群組，微台報價使用 `api.Contracts.Futures.TMF.TMFR1`。未掛牌或空群組直接略過，查詢或讀取合約發生例外時停止當日模擬。容器日誌及持久卷的 `/state/errors.jsonl` 會保留時間、處理階段、例外類別和完整堆疊，並遮蔽設定中的 API 金鑰和 Discord webhook 網址。可用 `docker exec monitor-h3-op-lottery-paper tail -n 5 /state/errors.jsonl` 查看最近五筆。
 
 - 臺北時間，讀取 h3_signal_health.json 及 h3_signal_events.jsonl。以 received_at 的 08:46、08:47 為訊號分鐘，僅接受前一筆方向相反且兩者皆非空手的訊號。與成交紀錄的分鐘戳可能有差異。08:48 起檢查。進場前反向或轉平則取消，當日不再進場。
 - 依 txo_calendar.py 的 2026、2027 交易日表排除週末及休市日，其他年份暫停。遇臨時休市或新年度需更新後重啟。所有交易日皆可觸發，無 H2 條件。登入後從臺指選擇權週契約和月契約的 delivery_date 找出當天或之後最早到期日。只在該期選約，缺價不換遠期。
