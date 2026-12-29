@@ -14,6 +14,7 @@ from account294_status import StatusReporter, failure_status
 from h_core import Store
 from h3_signal_retry import handle_signal, reconnect_broker
 from console_status import ConsoleStatus
+from follower_alerts import FollowerAlerts
 from runtime import LedgerError, RolloverPause
 from rollover import ledger_symbol
 from auto_rollover import AutomaticRollover, ROLLOVER_PHASES
@@ -58,7 +59,7 @@ def check_config():
             raise ValueError('294 的 API_KEY 與既有永豐帳戶相同')
 
 
-def watch(engine, poll):
+def watch(engine, poll, alerts):
     console = ConsoleStatus('294 H3跟單', account.BROKER_SIMULATION)
     stat = SOURCE.stat()
     offset, identity = stat.st_size, stat.st_ino
@@ -92,14 +93,18 @@ def watch(engine, poll):
                     continue
                 try:
                     console.received(event)
-                    handle_signal(engine, event)
+                    alerts.current = event
+                    if handle_signal(engine, event) is False:
+                        alerts.ignored(event, engine.store)
+                    alerts.current = None
                 except RolloverPause:
+                    alerts.current = None
                     offset = before
                     break
         time.sleep(poll)
 
 
-def run_session(store, notify, poll):
+def run_session(store, notify, poll, alerts):
     try:
         pending = store.pending()
         rollover_pending = bool(pending and pending.get('phase') in ROLLOVER_PHASES)
@@ -111,13 +116,17 @@ def run_session(store, notify, poll):
         api.set_event_callback(watchdog.on_event)
         broker = Account294Broker(api, sj, store, watchdog, records=RECORDS,
                              allow_pending=rollover_pending)
-        broker.reconnect_for_signal = lambda: reconnect_broker(broker, account.close, account.initialize)
+        def reconnect():
+            alerts.reconnecting()
+            return reconnect_broker(broker, account.close, account.initialize)
+
+        broker.reconnect_for_signal = reconnect
         symbol = ledger_symbol(store, shared.tmf_contract_code(api))
         broker.contract_code = symbol
         engine = Account294Engine(store, broker, symbol,
                              lambda text: notify(text.replace('【API_KEY｜H3游擊策略】', '【294｜H3跟單】')))
         broker.rollover = AutomaticRollover(engine, RUNTIME)
-        watch(engine, poll)
+        watch(engine, poll, alerts)
     finally:
         account.close()
 
@@ -147,12 +156,15 @@ def main(argv=None):
         notify = console.notifications(Notifications(lambda: os.getenv('DISCORD_H3_294_WEBHOOK_URL', ''),
                                RECORDS / 'notifications.jsonl'))
         status = StatusReporter()
+        alerts = FollowerAlerts('294', account.BROKER_SIMULATION, notify)
         try:
             while True:
                 try:
-                    run_session(store, notify, max(0.1, float(os.getenv('H3_294_POLL_SECONDS', '0.25'))))
+                    run_session(store, notify, max(0.1, float(os.getenv('H3_294_POLL_SECONDS', '0.25'))), alerts)
                 except Exception as exc:
-                    pending = bool(store.pending())
+                    intent = store.pending()
+                    pending = bool(intent)
+                    alerts.failure(exc, intent)
                     event, message = failure_status(
                         exc, simulation=account.BROKER_SIMULATION, pending=pending)
                     store.audit(event, dict(reason=message, pending=pending))
