@@ -1,6 +1,24 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { fetchStrategyData } from './strategy-request.mjs';
+import { fetchStrategyData, subscribeImmediate } from './strategy-request.mjs';
+
+test('chart rechecks immediate mode on focus, cross-tab changes and storage clear', t => {
+  globalThis.window = new EventTarget();
+  t.after(() => { delete globalThis.window; });
+  const notify = t.mock.fn();
+  const unsubscribe = subscribeImmediate(notify);
+  const change = key => window.dispatchEvent(Object.assign(new Event('storage'), { key }));
+  change('tx-theme');
+  assert.equal(notify.mock.callCount(), 0);
+  change('immediately');
+  change(null);
+  window.dispatchEvent(new Event('focus'));
+  assert.equal(notify.mock.callCount(), 3);
+  unsubscribe();
+  change('immediately');
+  window.dispatchEvent(new Event('focus'));
+  assert.equal(notify.mock.callCount(), 3);
+});
 
 test('market and signals follow localStorage and preserve date filters', async t => {
   let value = 'true';
