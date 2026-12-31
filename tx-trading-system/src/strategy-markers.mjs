@@ -29,7 +29,7 @@ export function buildStrategyMarkers(rows, signals, colors) {
     position: type === 'long' ? 'belowBar' : 'aboveBar',
     shape: type === 'long' ? 'arrowUp' : 'arrowDown',
     color: colors[type],
-    text: `${strategy}${action === 'enter' ? '進' : '出'}${count > 1 ? `×${count}` : ''}`,
+    text: `${strategy}${action === 'exit' ? '平倉' : type === 'long' ? '轉多' : '轉空'}${count > 1 ? `×${count}` : ''}`,
     size: 0.7,
   }));
 }

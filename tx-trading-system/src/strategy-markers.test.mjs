@@ -14,10 +14,10 @@ test('h2 and h3 entries and exits keep their strategy and direction', () => {
     { time: '2026-11-24 08:47:00', strategy: 'h3', action: 'exit', side: -1 },
   ], colors);
   assert.deepEqual(markers.map(marker => [marker.text, marker.shape, marker.position]), [
-    ['h2進', 'arrowUp', 'belowBar'],
-    ['h3進', 'arrowDown', 'aboveBar'],
-    ['h2出', 'arrowUp', 'belowBar'],
-    ['h3出', 'arrowDown', 'aboveBar'],
+    ['h2轉多', 'arrowUp', 'belowBar'],
+    ['h3轉空', 'arrowDown', 'aboveBar'],
+    ['h2平倉', 'arrowUp', 'belowBar'],
+    ['h3平倉', 'arrowDown', 'aboveBar'],
   ]);
 });
 
@@ -28,7 +28,15 @@ test('same-minute events combine only within the same strategy, action, and side
     { time: '2026-11-24 08:45:35', strategy: 'h2', action: 'exit', side: 1 },
     { time: '2026-11-24 08:45:40', strategy: 'h3', action: 'enter', side: 1 },
   ], colors);
-  assert.deepEqual(markers.map(marker => marker.text), ['h2進×2', 'h2出', 'h3進']);
+  assert.deepEqual(markers.map(marker => marker.text), ['h2轉多×2', 'h2平倉', 'h3轉多']);
+});
+
+test('a reversal on one candle shows both the exit and the new direction', () => {
+  const markers = buildStrategyMarkers(rows, [
+    { time: '2026-11-24 08:45:14', strategy: 'h2', action: 'exit', side: 1 },
+    { time: '2026-11-24 08:45:15', strategy: 'h2', action: 'enter', side: -1 },
+  ], colors);
+  assert.deepEqual(markers.map(marker => marker.text).sort(), ['h2平倉', 'h2轉空']);
 });
 
 test('signals without a nearby real candle are not placed on misleading bars', () => {
