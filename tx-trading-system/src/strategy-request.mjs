@@ -1,3 +1,15 @@
+export function subscribeImmediate(onChange) {
+  const onStorage = event => {
+    if (event.key === 'immediately' || event.key === null) onChange();
+  };
+  window.addEventListener('storage', onStorage);
+  window.addEventListener('focus', onChange);
+  return () => {
+    window.removeEventListener('storage', onStorage);
+    window.removeEventListener('focus', onChange);
+  };
+}
+
 export function isImmediate() {
   let immediately = false;
   try {

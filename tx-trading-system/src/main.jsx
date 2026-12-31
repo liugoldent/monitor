@@ -7,7 +7,7 @@ import './styles.css';
 import LoadingState from './LoadingState.jsx';
 import { isAtLatest, reconcileRange } from './chart-range.mjs';
 import { buildStrategyMarkers } from './strategy-markers.mjs';
-import { fetchStrategyData, isImmediate } from './strategy-request.mjs';
+import { fetchStrategyData, isImmediate, subscribeImmediate } from './strategy-request.mjs';
 import { relativeTime } from './relative-time.mjs';
 
 const StrategyBoard = lazy(() => import('./StrategyBoard.jsx'));
@@ -152,7 +152,7 @@ function App() {
   const chartRef = useRef(null);
   const board = useRef(null);
   useEffect(() => { const timer = setInterval(() => setNow(Date.now()), 30000); return () => clearInterval(timer); }, []);
-  const [immediately] = useState(isImmediate);
+  const immediately = React.useSyncExternalStore(subscribeImmediate, isImmediate);
   const [refresh, setRefresh] = useState(0);
   const refreshAll = useCallback(() => setRefresh(value => value + 1), []);
   useEffect(() => {
